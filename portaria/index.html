@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Portaria</title>
+<meta name="theme-color" content="#0d0c0c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Portaria">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<style>
+:root{--bg:#0d0c0c;--card:#1a1818;--ink:#f1ece2;--mute:#9c958c;--line:#2c2928;--red:#e3242b;--ok:#3ccf74;--okbg:#0f2a1a}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,system-ui,Roboto,sans-serif;overflow-x:clip}
+header{padding:calc(14px + env(safe-area-inset-top)) max(4vw,16px) 12px;border-bottom:4px solid var(--red)}
+.wrap{max-width:760px;margin:0 auto}
+h1{font:900 clamp(26px,7vw,40px)/1.05 Impact,'Arial Narrow',sans-serif;margin:0;text-transform:uppercase;letter-spacing:.5px}
+h1 small{display:block;font:600 13px system-ui,sans-serif;color:#b8b0a6;text-transform:none;letter-spacing:0;margin-top:4px}
+.score{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
+.score div{background:#1c1a1a;border-radius:10px;padding:8px 10px}
+.score b{display:block;font:900 clamp(26px,8vw,38px)/1 Impact,sans-serif}
+.score span{font-size:13px;color:#b8b0a6}
+.score .in b{color:var(--ok)}.score .out b{color:#ff5a5f}
+.bar{height:6px;background:var(--line);border-radius:9px;margin-top:10px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--ok);transition:width .4s}
+.net{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:13px;color:var(--mute)}
+.net i{width:10px;height:10px;border-radius:50%;background:var(--ok);flex:none}
+.net.off i{background:#f5a623}.net.off{color:#f5c26b}
+.sticky{position:sticky;top:0;z-index:5;background:var(--bg);padding:12px max(4vw,16px) 8px;border-bottom:1px solid var(--line)}
+.search{position:relative}
+.search input{width:100%;font:600 19px system-ui,sans-serif;padding:15px 92px 15px 16px;border:2px solid var(--ink);border-radius:12px;background:var(--card);color:var(--ink);-webkit-appearance:none}
+.search input:focus{outline:3px solid var(--red);outline-offset:1px}
+.search button{position:absolute;top:50%;transform:translateY(-50%);width:40px;height:40px;border:0;background:none;color:var(--mute);font-size:22px;cursor:pointer}
+#clr{right:6px}#mic{right:46px;font-size:20px}#mic.rec{color:#fff;background:var(--red);border-radius:50%}
+.tabs{display:flex;gap:6px;margin-top:10px;overflow-x:auto}
+.tabs button,.btn{font:600 15px system-ui,sans-serif;min-height:44px;padding:0 14px;border-radius:999px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;white-space:nowrap}
+.tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.btn.red{background:var(--red);border-color:var(--red);color:#fff}
+.btn:disabled{opacity:.5}
+main{padding:10px max(4vw,16px) 120px}
+.row{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-left:8px solid var(--red);border-radius:12px;padding:10px 10px 10px 14px;margin-bottom:8px}
+.row.in{border-left-color:var(--ok);background:var(--okbg)}
+.row .nm{flex:1;font-weight:800;font-size:18px;line-height:1.2;overflow-wrap:anywhere}
+.row .meta{display:block;font-weight:600;font-size:13px;color:var(--mute);margin-top:3px}
+.row.in .meta{color:var(--ok)}
+.dup,.pend{color:#f5c26b}
+.go{flex:none;min-width:104px;min-height:52px;border:0;border-radius:10px;background:var(--red);color:#fff;font:900 19px Impact,sans-serif;letter-spacing:.5px;cursor:pointer}
+.stamp{flex:none;min-width:104px;min-height:52px;border:2px dashed var(--ok);border-radius:10px;background:none;color:var(--ok);font:900 16px/1 Impact,sans-serif;cursor:pointer}
+.empty{text-align:center;color:var(--mute);padding:40px 10px}
+.empty b{display:block;font:900 24px Impact,sans-serif;color:var(--ink);margin-bottom:6px}
+.foot{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding:10px max(4vw,16px) calc(10px + env(safe-area-inset-bottom));z-index:6}
+.foot .wrap{display:flex;gap:8px}.foot .btn{flex:1;border-radius:12px}
+.sheet{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:flex-end;justify-content:center;z-index:20}
+.sheet.on{display:flex}
+.panel{background:var(--bg);width:100%;max-width:760px;max-height:92vh;overflow:auto;border-radius:18px 18px 0 0;padding:20px max(4vw,16px) calc(20px + env(safe-area-inset-bottom));border-top:1px solid var(--line)}
+.panel h2{font:900 24px/1.1 Impact,sans-serif;margin:0 0 8px;text-transform:uppercase}
+.panel p{margin:0 0 12px;color:var(--mute);font-size:15px}
+textarea,.panel input,#pinIn{width:100%;font:16px system-ui,sans-serif;padding:12px;border:1.5px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)}
+textarea{min-height:160px;resize:vertical}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+.chip{display:inline-flex;align-items:center;gap:4px;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px 4px 4px 12px;font-weight:600;font-size:15px}
+.chip.old{opacity:.5;text-decoration:line-through}
+.chip button{border:0;background:none;color:var(--mute);width:32px;height:32px;font-size:18px;cursor:pointer}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.acts .btn{flex:1;border-radius:12px}
+.toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#f1ece2;color:#141212;padding:10px 10px 10px 16px;border-radius:12px;display:none;align-items:center;gap:12px;z-index:30;max-width:92vw;font-weight:600;box-shadow:0 8px 24px rgba(0,0,0,.5)}
+.toast.on{display:flex}.toast button{background:none;border:1px solid #999;color:#141212;border-radius:8px;min-height:40px;padding:0 12px;font:700 14px system-ui,sans-serif;cursor:pointer}
+.note{font-size:13px;color:var(--mute);margin-top:8px}
+#login{position:fixed;inset:0;background:var(--bg);z-index:40;display:flex;align-items:center;justify-content:center;padding:24px}
+#login .box{width:100%;max-width:360px;text-align:center}
+#login h1{font-size:40px;margin-bottom:6px}
+#login p{color:var(--mute);margin:0 0 18px}
+#pinIn{font-size:28px;text-align:center;letter-spacing:6px;margin-bottom:12px}
+#login .btn{width:100%;border-radius:12px;min-height:52px;font-size:17px}
+#loginErr{color:#ff7b7f;min-height:22px;margin-top:10px;font-size:14px}
+</style>
+</head>
+<body>
+
+<div id="login"><div class="box">
+  <h1>Portaria</h1>
+  <p>Digite o PIN da portaria que o organizador passou.</p>
+  <input id="pinIn" type="password" inputmode="numeric" autocomplete="off" placeholder="••••••">
+  <button class="btn red" id="bPin">Entrar</button>
+  <div id="loginErr"></div>
+</div></div>
+
+<header><div class="wrap">
+  <h1 id="title">Lista da portaria<small id="sub">Pulseiras para retirar na entrada</small></h1>
+  <div class="score">
+    <div><b id="nTot">–</b><span>na lista</span></div>
+    <div class="in"><b id="nIn">–</b><span>já entraram</span></div>
+    <div class="out"><b id="nOut">–</b><span>faltam</span></div>
+  </div>
+  <div class="bar"><i id="prog"></i></div>
+  <div class="net" id="net"><i></i><span id="netTxt">Conectando…</span></div>
+</div></header>
+
+<div class="sticky"><div class="wrap">
+  <div class="search">
+    <input id="q" type="search" placeholder="Digite o nome…" autocomplete="off" autocapitalize="words" aria-label="Buscar nome">
+    <button id="mic" aria-label="Falar o nome">🎤</button>
+    <button id="clr" aria-label="Limpar busca">×</button>
+  </div>
+  <div class="tabs" role="group" aria-label="Filtro">
+    <button data-f="all" aria-pressed="true">Todos</button>
+    <button data-f="out" aria-pressed="false">Faltam</button>
+    <button data-f="in" aria-pressed="false">Entraram</button>
+  </div>
+</div></div>
+
+<main><div class="wrap" id="list"><div class="empty"><b>Carregando lista…</b></div></div></main>
+
+<div class="foot"><div class="wrap">
+  <button class="btn" id="bAdd">+ Um nome</button>
+  <button class="btn red" id="bImp">Colar nomes</button>
+  <button class="btn" id="bCfg" aria-label="Configurações">⚙</button>
+</div></div>
+
+<div class="sheet" id="shImp"><div class="panel" role="dialog">
+  <h2>Importar nomes</h2>
+  <p>Cole a lista do WhatsApp. Cada linha vira um nome; números, data, hora e quem enviou são removidos. "(Free)" ou "15$" viram observação.</p>
+  <textarea id="paste" placeholder="1. Jean Cesar 15$&#10;2. Amanda (Free)&#10;3. Maria Souza"></textarea>
+  <div class="acts"><button class="btn" id="bParse">Ver nomes encontrados</button></div>
+  <div id="prev"></div>
+</div></div>
+
+<div class="sheet" id="shAdd"><div class="panel" role="dialog">
+  <h2>Adicionar nome</h2>
+  <p>Para quem pagou e não estava na lista.</p>
+  <input id="newName" placeholder="Nome e sobrenome" autocapitalize="words">
+  <input id="newObs" placeholder="Observação, ex.: pagou R$ 20 na porta" style="margin-top:8px">
+  <div class="acts"><button class="btn" data-close>Cancelar</button><button class="btn red" id="bSave">Adicionar</button></div>
+</div></div>
+
+<div class="sheet" id="shRow"><div class="panel" role="dialog">
+  <h2 id="hRow">—</h2>
+  <p id="pRow"></p>
+  <div class="acts" id="aRow"></div>
+</div></div>
+
+<div class="sheet" id="shCfg"><div class="panel" role="dialog">
+  <h2>Configurações</h2>
+  <p>Nome da festa que aparece no topo para todos.</p>
+  <input id="cfgNome" placeholder="Nome da festa">
+  <input id="cfgSub" placeholder="Ex.: Sáb 12/12 · 20h30 · Arena 67" style="margin-top:8px">
+  <div class="acts"><button class="btn red" id="bCfgSave">Salvar</button></div>
+  <p class="note" style="margin-top:22px">Fim da festa: apagar a lista inteira para usar na próxima.</p>
+  <div class="acts"><button class="btn" id="bWipe">Apagar todos os nomes…</button></div>
+  <p class="note" style="margin-top:22px">Sair deste celular. Vai pedir o PIN de novo.</p>
+  <div class="acts"><button class="btn" id="bOut">Sair</button><button class="btn" data-close>Fechar</button></div>
+</div></div>
+
+<div class="toast" id="toast"><span id="tMsg"></span><button id="tUndo">Desfazer</button></div>
+
+<script>
+/* ===== CONFIGURAÇÃO DO BANCO (Supabase) ===== */
+const SUPA_URL = 'https://ayujesuaysfcuaylyrdf.supabase.co';
+const SUPA_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImF5dWplc3VheXNmY3VheWx5cmRmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY5MDg1MTksImV4cCI6MjExMjQ4NDUxOX0.wn2j7ezAozuXA-7nN84bvSxsCzeo6IumwRSec2WprpI';
+/* ============================================ */
+
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/\s+/g,' ').trim();
+const hhmm=t=>{if(!t)return'';const d=new Date(t);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
+const titleCase=s=>s.toLowerCase().replace(/(^|[\s'-])(\p{L})/gu,(m,a,b)=>a+b.toUpperCase()).replace(/\b(Da|De|Do|Das|Dos|E)\b/g,w=>w.toLowerCase());
+const LS={get:(k,d)=>{try{const v=localStorage.getItem('portaria_'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set:(k,v)=>{try{localStorage.setItem('portaria_'+k,JSON.stringify(v))}catch(e){}}};
+
+let pin=LS.get('pin',''), guests=LS.get('guests',[]), cfg=LS.get('cfg',{}), queue=LS.get('queue',[]);
+let filter='all', online=false, loaded=guests.length>0, toastT=null, undoFn=null, syncing=false;
+
+/* ---------- API ---------- */
+async function rpc(fn,args){
+  const ctl=new AbortController(); const t=setTimeout(()=>ctl.abort(),8000);
+  try{
+    const r=await fetch(SUPA_URL+'/rest/v1/rpc/'+fn,{method:'POST',signal:ctl.signal,headers:{'apikey':SUPA_KEY,'Authorization':'Bearer '+SUPA_KEY,'Content-Type':'application/json'},body:JSON.stringify(args)});
+    const txt=await r.text(); let j=null; try{j=txt?JSON.parse(txt):null}catch(e){}
+    if(!r.ok){const err=new Error((j&&j.message)||('HTTP '+r.status));err.status=r.status;err.pin=/PIN/i.test((j&&j.message)||'');throw err}
+    return j;
+  }finally{clearTimeout(t)}
+}
+
+/* ---------- estado local + fila offline ---------- */
+function save(){LS.set('guests',guests);LS.set('cfg',cfg);LS.set('queue',queue)}
+function decorate(){guests.forEach(g=>g.k=norm(g.nome))}
+function applyQueue(list){
+  // aplica por cima da lista do servidor o que ainda não foi enviado
+  queue.forEach(a=>{
+    if(a.t==='entrada'){const g=list.find(x=>x.id===a.id);if(g){g.entrou=a.entrou;g.entrou_em=a.entrou?a.quando:null;g.pend=true}}
+    else if(a.t==='add'){if(!list.some(x=>x.id===a.id))list.push({id:a.id,nome:a.nome,obs:a.obs,entrou:false,entrou_em:null,pend:true})}
+    else if(a.t==='del'){const i=list.findIndex(x=>x.id===a.id);if(i>=0)list.splice(i,1)}
+  });
+  return list;
+}
+function setNet(on){
+  online=on;
+  $('net').classList.toggle('off',!on);
+  $('netTxt').textContent=on?(queue.length?'Online · enviando '+queue.length+'…':'Online · lista sincronizada'):
+    'Sem internet · marcando só neste celular'+(queue.length?' ('+queue.length+' para enviar)':'');
+}
+async function sync(){
+  if(syncing||!pin)return; syncing=true;
+  try{
+    while(queue.length){
+      const a=queue[0]; let res=null;
+      if(a.t==='entrada')res=await rpc('portaria_entrada',{p_pin:pin,p_id:a.id,p_entrou:a.entrou,p_quando:a.quando});
+      else if(a.t==='add')await rpc('portaria_adicionar',{p_pin:pin,p_itens:[{id:a.id,nome:a.nome,obs:a.obs}]});
+      else if(a.t==='del')await rpc('portaria_remover',{p_pin:pin,p_id:a.id});
+      if(res&&res.ja_entrou)toast('⚠ '+res.nome+' já tinha entrado às '+hhmm(res.entrou_em)+' por outro celular');
+      queue.shift(); save();
+    }
+    const j=await rpc('portaria_listar',{p_pin:pin});
+    cfg=j.festa||{}; guests=applyQueue(j.convidados||[]); decorate(); loaded=true; save();
+    setNet(true); applyCfg(); render();
+  }catch(e){
+    if(e.pin){logout('PIN incorreto ou trocado. Digite de novo.')}
+    else setNet(false);
+  }finally{syncing=false}
+}
+function act(a){queue.push(a);save();sync()}
+const uid=()=>(crypto.randomUUID?crypto.randomUUID():'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g,()=>(Math.random()*16|0).toString(16)));
+
+/* ---------- tela ---------- */
+function render(){
+  const tot=guests.length, nin=guests.filter(g=>g.entrou).length;
+  $('nTot').textContent=loaded?tot:'–'; $('nIn').textContent=loaded?nin:'–'; $('nOut').textContent=loaded?tot-nin:'–';
+  $('prog').style.width=tot?(nin/tot*100)+'%':'0';
+  if(!loaded)return;
+  const toks=norm($('q').value).split(' ').filter(Boolean);
+  const count={}; guests.forEach(g=>{count[g.k]=(count[g.k]||0)+1});
+  let rows=guests.filter(g=>(filter==='all'||(filter==='in')===!!g.entrou)&&toks.every(t=>g.k.includes(t)));
+  rows.sort((a,b)=>a.k.localeCompare(b.k));
+  if(!tot){$('list').innerHTML='<div class="empty"><b>Lista vazia</b>Toque em “Colar nomes” para trazer a lista.</div>';return}
+  if(!rows.length){$('list').innerHTML='<div class="empty"><b>Não está na lista</b>'+(toks.length?'Tente só o primeiro nome ou o sobrenome.':'Nada neste filtro.')+'</div>';return}
+  $('list').innerHTML=rows.map(g=>{
+    const dup=count[g.k]>1?' · <span class="dup">nome repetido</span>':'';
+    const obs=g.obs?' · '+esc(g.obs):'';
+    const pend=g.pend?' · <span class="pend">não enviado</span>':'';
+    return g.entrou
+      ?`<div class="row in"><div class="nm">${esc(g.nome)}<span class="meta">Entrou às ${hhmm(g.entrou_em)}${obs}${dup}${pend}</span></div><button class="stamp" data-id="${esc(g.id)}" data-a="info">JÁ ENTROU</button></div>`
+      :`<div class="row"><div class="nm">${esc(g.nome)}<span class="meta">Retirar pulseira${obs}${dup}${pend}</span></div><button class="go" data-id="${esc(g.id)}" data-a="in">ENTRADA</button></div>`;
+  }).join('');
+}
+function applyCfg(){$('title').firstChild.textContent=cfg.nome||'Lista da portaria';$('sub').textContent=cfg.sub||'Pulseiras para retirar na entrada';document.title=(cfg.nome||'Portaria')}
+function toast(msg,undo){
+  $('tMsg').textContent=msg; undoFn=undo||null; $('tUndo').style.display=undo?'':'none';
+  $('toast').classList.add('on'); clearTimeout(toastT); toastT=setTimeout(()=>$('toast').classList.remove('on'),undo?6000:4000);
+}
+function open(id){$(id).classList.add('on')}
+function close(){document.querySelectorAll('.sheet.on').forEach(s=>s.classList.remove('on'))}
+
+function setEntrada(id,entrou){
+  const g=guests.find(x=>x.id===id); if(!g)return;
+  const quando=new Date().toISOString();
+  g.entrou=entrou; g.entrou_em=entrou?quando:null; g.pend=true; render();
+  act({t:'entrada',id,entrou,quando});
+}
+function checkIn(id){
+  const g=guests.find(x=>x.id===id); if(!g||g.entrou)return;
+  setEntrada(id,true);
+  toast('✔ '+g.nome+' entrou',()=>{setEntrada(id,false);toast('Entrada desfeita')});
+}
+function showRow(id){
+  const g=guests.find(x=>x.id===id); if(!g)return;
+  $('hRow').textContent=g.nome;
+  $('pRow').textContent=g.entrou?`Já deu entrada às ${hhmm(g.entrou_em)}. Se alguém chegar dizendo ser esta pessoa, a pulseira já foi retirada.`:'Ainda não entrou.';
+  $('aRow').innerHTML=(g.entrou?'<button class="btn" data-r="undo">Desfazer entrada</button>':'')+'<button class="btn" data-r="del">Remover da lista</button><button class="btn red" data-r="ok">Fechar</button>';
+  $('aRow').onclick=e=>{
+    const r=e.target.dataset.r; if(!r)return;
+    if(r==='undo'){close();setEntrada(id,false);toast('Entrada desfeita')}
+    else if(r==='del'){
+      if(e.target.dataset.sure){close();guests=guests.filter(x=>x.id!==id);render();act({t:'del',id});toast(g.nome+' removido')}
+      else{e.target.dataset.sure=1;e.target.textContent='Toque de novo para remover';e.target.classList.add('red')}
+    }else close();
+  };
+  open('shRow');
+}
+
+/* ---------- importar lista colada ---------- */
+const TS=/^\[?\d{1,2}\/\d{1,2}\/\d{2,4},?\s+\d{1,2}:\d{2}(?::\d{2})?\]?\s*-?\s*/;
+const JUNK=/(m[ií]dia oculta|mensagem apagada|media omitted|criptografia|end-to-end|criou o grupo|adicionou|entrou usando|removeu|mudou|<anexado|\.(jpg|jpeg|png|pdf|opus|webp)\b|https?:\/\/|^lista\b)/i;
+let parsed=[];
+function parse(text){
+  const out=[], seen=new Set(guests.map(g=>g.k));
+  text.split(/\r?\n/).forEach(raw=>{
+    let s=raw.replace(/[‎‏‪-‮⁠⁦-⁩]/g,'').trim();
+    if(!s)return;
+    if(TS.test(s)){s=s.replace(TS,''); const c=s.indexOf(': '); if(c<0)return; s=s.slice(c+2);}
+    if(JUNK.test(s))return;
+    let obs='';
+    s=s.replace(/^\s*(\d+\s*[.)\-–:]|[-•*·])\s*/,'').replace(/[\p{Extended_Pictographic}️‍]/gu,'');
+    const free=/\(?\s*(free|cortesia|vip)\s*\)?/i; if(free.test(s)){obs='Free';s=s.replace(free,' ')}
+    const val=s.match(/(?:r\$\s*)?(\d{2,3})\s*\$|r\$\s*(\d{2,3})/i); if(val){obs='Pagou R$ '+(val[1]||val[2]);s=s.replace(val[0],' ')}
+    s=s.replace(/\s*[-–(]?\s*(pago|paga|ok|pix|confirmado|confirmada)\s*\)?\s*$/i,'').replace(/[*_~()]/g,'').replace(/\s+/g,' ').trim();
+    if(s.length<2||s.length>60||/\d{4,}/.test(s)||!/\p{L}/u.test(s))return;
+    const nome=titleCase(s), k=norm(nome);
+    let n=1; out.forEach(o=>{if(o.k===k)n++});
+    out.push({nome,k,obs,old:seen.has(k)&&n===1});
+  });
+  return out;
+}
+function showPrev(){
+  const novos=parsed.filter(p=>!p.old);
+  $('prev').innerHTML=!parsed.length?'<p class="note">Nenhum nome encontrado nesse texto.</p>':
+   `<p class="note">${novos.length} nome(s) novo(s)${parsed.length-novos.length?` · ${parsed.length-novos.length} já estão na lista e ficam de fora (riscados)`:''}. Toque no × para tirar o que não for nome.</p>
+    <div class="chips">${parsed.map((p,i)=>`<span class="chip${p.old?' old':''}">${esc(p.nome)}${p.obs?' · '+esc(p.obs):''}<button data-i="${i}" aria-label="Tirar">×</button></span>`).join('')}</div>
+    <div class="acts"><button class="btn" data-close>Cancelar</button><button class="btn red" id="bGo" ${novos.length?'':'disabled'}>Adicionar ${novos.length} à lista</button></div>`;
+}
+function importAll(){
+  const novos=parsed.filter(p=>!p.old); if(!novos.length)return;
+  novos.forEach(p=>{const id=uid();guests.push({id,nome:p.nome,obs:p.obs,entrou:false,entrou_em:null,pend:true,k:p.k});queue.push({t:'add',id,nome:p.nome,obs:p.obs})});
+  save();sync();close();$('paste').value='';$('prev').innerHTML='';parsed=[];render();toast(novos.length+' nomes adicionados');
+}
+
+/* ---------- voz ---------- */
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition; let rec=null;
+if(!SR)$('mic').style.display='none';
+$('mic').onclick=()=>{
+  if(rec){try{rec.stop()}catch(e){}return}
+  try{
+    rec=new SR(); rec.lang='pt-BR'; rec.interimResults=true; rec.maxAlternatives=1;
+    rec.onresult=e=>{$('q').value=Array.from(e.results).map(r=>r[0].transcript).join(' ').replace(/[.,!?]/g,'').trim();render()};
+    rec.onerror=e=>toast(e.error==='no-speech'?'Não ouvi nada. Toque no 🎤 e fale o nome.':'Microfone indisponível. Use o microfone do teclado.');
+    rec.onend=()=>{rec=null;$('mic').classList.remove('rec')};
+    $('mic').classList.add('rec'); $('q').value=''; render(); rec.start();
+  }catch(e){rec=null;$('mic').classList.remove('rec');toast('Microfone indisponível. Use o microfone do teclado.')}
+};
+
+/* ---------- login ---------- */
+function logout(msg){pin='';LS.set('pin','');$('login').style.display='flex';$('loginErr').textContent=msg||'';$('pinIn').value=''}
+$('bPin').onclick=async()=>{
+  const p=$('pinIn').value.trim(); if(!p)return;
+  $('bPin').disabled=true;$('loginErr').textContent='Conferindo…';
+  try{
+    const j=await rpc('portaria_listar',{p_pin:p});
+    pin=p;LS.set('pin',p);cfg=j.festa||{};guests=applyQueue(j.convidados||[]);decorate();loaded=true;save();
+    $('login').style.display='none';setNet(true);applyCfg();render();
+  }catch(e){$('loginErr').textContent=e.pin?'PIN errado.':'Sem internet. Para entrar a primeira vez precisa de internet.'}
+  finally{$('bPin').disabled=false}
+};
+$('pinIn').addEventListener('keydown',e=>{if(e.key==='Enter')$('bPin').click()});
+
+/* ---------- eventos ---------- */
+$('list').addEventListener('click',e=>{const b=e.target.closest('button[data-a]');if(!b)return;b.dataset.a==='in'?checkIn(b.dataset.id):showRow(b.dataset.id)});
+$('q').addEventListener('input',render);
+$('clr').onclick=()=>{$('q').value='';render();$('q').focus()};
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{filter=b.dataset.f;document.querySelectorAll('.tabs button').forEach(x=>x.setAttribute('aria-pressed',x===b));render()});
+document.querySelectorAll('.sheet').forEach(s=>s.addEventListener('click',e=>{if(e.target===s||e.target.hasAttribute('data-close'))close()}));
+$('tUndo').onclick=()=>{$('toast').classList.remove('on');const f=undoFn;undoFn=null;f&&f()};
+$('bImp').onclick=()=>{open('shImp');setTimeout(()=>$('paste').focus(),50)};
+$('bParse').onclick=()=>{parsed=parse($('paste').value);showPrev()};
+$('prev').addEventListener('click',e=>{const i=e.target.dataset.i;if(i!==undefined){parsed.splice(+i,1);showPrev()}else if(e.target.id==='bGo')importAll()});
+$('bAdd').onclick=()=>{$('newName').value='';$('newObs').value='';open('shAdd');setTimeout(()=>$('newName').focus(),50)};
+$('bSave').onclick=()=>{
+  const nome=titleCase($('newName').value.replace(/\s+/g,' ').trim()); if(nome.length<2){$('newName').focus();return}
+  const obs=$('newObs').value.trim().slice(0,80), id=uid(), dup=guests.some(g=>g.k===norm(nome));
+  guests.push({id,nome,obs,entrou:false,entrou_em:null,pend:true,k:norm(nome)});render();close();
+  act({t:'add',id,nome,obs});toast(dup?nome+' adicionado (já havia alguém com esse nome)':nome+' adicionado');
+};
+$('newName').addEventListener('keydown',e=>{if(e.key==='Enter')$('bSave').click()});
+$('bCfg').onclick=()=>{$('cfgNome').value=cfg.nome||'';$('cfgSub').value=cfg.sub||'';$('bWipe').textContent='Apagar todos os nomes…';delete $('bWipe').dataset.sure;$('bWipe').classList.remove('red');open('shCfg')};
+$('bCfgSave').onclick=async()=>{
+  const d={p_pin:pin,p_nome:$('cfgNome').value.trim().slice(0,60),p_sub:$('cfgSub').value.trim().slice(0,100)};
+  try{await rpc('portaria_config',d);cfg={nome:d.p_nome,sub:d.p_sub};applyCfg();save();close();toast('Salvo')}catch(e){toast('Precisa de internet para salvar isso.')}
+};
+$('bWipe').onclick=async e=>{
+  const b=e.currentTarget;
+  if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Confirmar: apagar '+guests.length+' nomes';b.classList.add('red');return}
+  try{await rpc('portaria_apagar_tudo',{p_pin:pin});guests=[];queue=[];save();render();close();toast('Lista apagada')}catch(err){toast('Precisa de internet para apagar a lista.')}
+};
+$('bOut').onclick=()=>{close();logout('')};
+window.addEventListener('online',sync);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()});
+
+/* ---------- início ---------- */
+decorate(); applyCfg(); render(); setNet(navigator.onLine);
+if(pin){$('login').style.display='none';sync()}
+setInterval(()=>{if(!document.hidden)sync()},4000);
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
