@@ -33,6 +33,7 @@ h1 small{display:block;font:600 13px system-ui,sans-serif;color:#b8b0a6;text-tra
 .search input{width:100%;font:600 19px system-ui,sans-serif;padding:15px 92px 15px 16px;border:2px solid var(--ink);border-radius:12px;background:var(--card);color:var(--ink);-webkit-appearance:none}
 .search input:focus{outline:3px solid var(--red);outline-offset:1px}
 .search button{position:absolute;top:50%;transform:translateY(-50%);width:40px;height:40px;border:0;background:none;color:var(--mute);font-size:22px;cursor:pointer}
+input[type=search]::-webkit-search-cancel-button{-webkit-appearance:none;display:none}
 #clr{right:6px}#mic{right:46px;font-size:20px}#mic.rec{color:#fff;background:var(--red);border-radius:50%}
 .tabs{display:flex;gap:6px;margin-top:10px;overflow-x:auto}
 .tabs button,.btn{font:600 15px system-ui,sans-serif;min-height:44px;padding:0 14px;border-radius:999px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;white-space:nowrap}
@@ -230,7 +231,7 @@ function render(){
   const toks=norm($('q').value).split(' ').filter(Boolean);
   const count={}; guests.forEach(g=>{count[g.k]=(count[g.k]||0)+1});
   let rows=guests.filter(g=>(filter==='all'||(filter==='in')===!!g.entrou)&&toks.every(t=>g.k.includes(t)));
-  rows.sort((a,b)=>a.k.localeCompare(b.k));
+  rows.sort((a,b)=>a.k.localeCompare(b.k)||String(a.obs).localeCompare(String(b.obs)));
   if(!tot){$('list').innerHTML='<div class="empty"><b>Lista vazia</b>Toque em “Colar nomes” para trazer a lista.</div>';return}
   if(!rows.length){$('list').innerHTML='<div class="empty"><b>Não está na lista</b>'+(toks.length?'Tente só o primeiro nome ou o sobrenome.':'Nada neste filtro.')+'</div>';return}
   $('list').innerHTML=rows.map(g=>{
