@@ -162,10 +162,12 @@ const SUPA_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsI
 /* ============================================ */
 
 const $=id=>document.getElementById(id);
-const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/\s+/g,' ').trim();
 const hhmm=t=>{if(!t)return'';const d=new Date(t);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
-const titleCase=s=>s.toLowerCase().replace(/(^|[\s'-])(\p{L})/gu,(m,a,b)=>a+b.toUpperCase()).replace(/\b(Da|De|Do|Das|Dos|E)\b/g,w=>w.toLowerCase());
+const RX=(src,fl,fb)=>{try{return new RegExp(src,fl)}catch(e){return fb}};
+const RX_CAP=RX("(^|[\\s'-])(\\p{L})",'gu',/(^|[\s'-])([a-zà-ÿ])/g), RX_EMO=RX('[\\p{Extended_Pictographic}\\uFE0F\\u200D]','gu',/[\uD800-\uDFFF\u2600-\u27BF\uFE0F\u200D]/g), RX_LET=RX('\\p{L}','u',/[a-zà-ÿ]/i);
+const titleCase=s=>s.toLowerCase().replace(RX_CAP,(m,a,b)=>a+b.toUpperCase()).replace(/\b(Da|De|Do|Das|Dos|E)\b/g,w=>w.toLowerCase());
 const LS={get:(k,d)=>{try{const v=localStorage.getItem('portaria_'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set:(k,v)=>{try{localStorage.setItem('portaria_'+k,JSON.stringify(v))}catch(e){}}};
 
 let pin=LS.get('pin',''), guests=LS.get('guests',[]), cfg=LS.get('cfg',{}), queue=LS.get('queue',[]);
@@ -290,11 +292,11 @@ function parse(text){
     if(TS.test(s)){s=s.replace(TS,''); const c=s.indexOf(': '); if(c<0)return; s=s.slice(c+2);}
     if(JUNK.test(s))return;
     let obs='';
-    s=s.replace(/^\s*(\d+\s*[.)\-–:]|[-•*·])\s*/,'').replace(/[\p{Extended_Pictographic}️‍]/gu,'');
+    s=s.replace(/^\s*(\d+\s*[.)\-–:]|[-•*·])\s*/,'').replace(RX_EMO,'');
     const free=/\(?\s*(free|cortesia|vip)\s*\)?/i; if(free.test(s)){obs='Free';s=s.replace(free,' ')}
     const val=s.match(/(?:r\$\s*)?(\d{2,3})\s*\$|r\$\s*(\d{2,3})/i); if(val){obs='Pagou R$ '+(val[1]||val[2]);s=s.replace(val[0],' ')}
     s=s.replace(/\s*[-–(]?\s*(pago|paga|ok|pix|confirmado|confirmada)\s*\)?\s*$/i,'').replace(/[*_~()]/g,'').replace(/\s+/g,' ').trim();
-    if(s.length<2||s.length>60||/\d{4,}/.test(s)||!/\p{L}/u.test(s))return;
+    if(s.length<2||s.length>60||/\d{4,}/.test(s)||!RX_LET.test(s))return;
     const nome=titleCase(s), k=norm(nome);
     let n=1; out.forEach(o=>{if(o.k===k)n++});
     out.push({nome,k,obs,old:seen.has(k)&&n===1});
