@@ -141,6 +141,15 @@ textarea{min-height:160px;resize:vertical}
   <div class="acts" id="aRow"></div>
 </div></div>
 
+<div class="sheet" id="shConf"><div class="panel" role="dialog">
+  <h2>Confirmar entrada</h2>
+  <p>Confira o nome. Se precisar, corrija ou coloque uma observação, ex.: Pagou R$ 25.</p>
+  <input id="cfNome" placeholder="Nome" autocapitalize="words">
+  <input id="cfObs" placeholder="Observação" style="margin-top:8px">
+  <div class="acts"><button class="btn red" id="bCfOk" style="min-height:56px;font-size:18px">✔ Confirmar entrada</button></div>
+  <div class="acts"><button class="btn" data-close>Cancelar</button><button class="btn" id="bCfSave">Só salvar, sem entrada</button></div>
+</div></div>
+
 <div class="sheet" id="shEdit"><div class="panel" role="dialog">
   <h2>Editar</h2>
   <p>Corrija o nome ou a observação, ex.: Pagou R$ 25.</p>
@@ -269,7 +278,19 @@ function setEntrada(id,entrou){
   g.entrou=entrou; g.entrou_em=entrou?quando:null; g.pend=true; render();
   act({t:'entrada',id,entrou,quando});
 }
+let confId=null;
 function checkIn(id){
+  const g=guests.find(x=>x.id===id); if(!g||g.entrou)return;
+  confId=id; $('cfNome').value=g.nome; $('cfObs').value=g.obs||''; open('shConf');
+}
+function saveConfEdits(){
+  const g=guests.find(x=>x.id===confId); if(!g)return null;
+  const nome=$('cfNome').value.replace(/\s+/g,' ').trim().slice(0,80), obs=$('cfObs').value.trim().slice(0,100);
+  if(nome.length<2){$('cfNome').focus();return null}
+  if(nome!==g.nome||obs!==(g.obs||'')){g.nome=nome;g.obs=obs;g.k=norm(nome);g.pend=true;act({t:'edit',id:g.id,nome,obs})}
+  return g;
+}
+function doCheckIn(id){
   const g=guests.find(x=>x.id===id); if(!g||g.entrou)return;
   setEntrada(id,true);
   toast('✔ '+g.nome+' entrou',()=>{setEntrada(id,false);toast('Entrada desfeita')});
@@ -383,6 +404,8 @@ $('bWipe').onclick=async e=>{
   if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Confirmar: apagar '+guests.length+' nomes';b.classList.add('red');return}
   try{await rpc('portaria_apagar_tudo',{p_pin:pin});guests=[];queue=[];save();render();close();toast('Lista apagada')}catch(err){toast('Precisa de internet para apagar a lista.')}
 };
+$('bCfOk').onclick=()=>{const g=saveConfEdits();if(!g)return;close();doCheckIn(g.id)};
+$('bCfSave').onclick=()=>{const g=saveConfEdits();if(!g)return;close();render();toast('Salvo: '+g.nome)};
 let editId=null;
 $('bEdSave').onclick=()=>{
   const g=guests.find(x=>x.id===editId); if(!g){close();return}
