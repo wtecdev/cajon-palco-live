@@ -141,6 +141,14 @@ textarea{min-height:160px;resize:vertical}
   <div class="acts" id="aRow"></div>
 </div></div>
 
+<div class="sheet" id="shEdit"><div class="panel" role="dialog">
+  <h2>Editar</h2>
+  <p>Corrija o nome ou a observação, ex.: Pagou R$ 25.</p>
+  <input id="edNome" placeholder="Nome" autocapitalize="words">
+  <input id="edObs" placeholder="Observação" style="margin-top:8px">
+  <div class="acts"><button class="btn" data-close>Cancelar</button><button class="btn red" id="bEdSave">Salvar</button></div>
+</div></div>
+
 <div class="sheet" id="shCfg"><div class="panel" role="dialog">
   <h2>Configurações</h2>
   <p>Nome da festa que aparece no topo para todos.</p>
@@ -193,6 +201,7 @@ function applyQueue(list){
     if(a.t==='entrada'){const g=list.find(x=>x.id===a.id);if(g){g.entrou=a.entrou;g.entrou_em=a.entrou?a.quando:null;g.pend=true}}
     else if(a.t==='add'){if(!list.some(x=>x.id===a.id))list.push({id:a.id,nome:a.nome,obs:a.obs,entrou:false,entrou_em:null,pend:true})}
     else if(a.t==='del'){const i=list.findIndex(x=>x.id===a.id);if(i>=0)list.splice(i,1)}
+    else if(a.t==='edit'){const g=list.find(x=>x.id===a.id);if(g){g.nome=a.nome;g.obs=a.obs;g.pend=true}}
   });
   return list;
 }
@@ -210,6 +219,7 @@ async function sync(){
       if(a.t==='entrada')res=await rpc('portaria_entrada',{p_pin:pin,p_id:a.id,p_entrou:a.entrou,p_quando:a.quando});
       else if(a.t==='add')await rpc('portaria_adicionar',{p_pin:pin,p_itens:[{id:a.id,nome:a.nome,obs:a.obs}]});
       else if(a.t==='del')await rpc('portaria_remover',{p_pin:pin,p_id:a.id});
+      else if(a.t==='edit')await rpc('portaria_editar',{p_pin:pin,p_id:a.id,p_nome:a.nome,p_obs:a.obs});
       if(res&&res.ja_entrou)toast('⚠ '+res.nome+' já tinha entrado às '+hhmm(res.entrou_em)+' por outro celular');
       queue.shift(); save();
     }
@@ -268,10 +278,11 @@ function showRow(id){
   const g=guests.find(x=>x.id===id); if(!g)return;
   $('hRow').textContent=g.nome;
   $('pRow').textContent=g.entrou?`Já deu entrada às ${hhmm(g.entrou_em)}. Se alguém chegar dizendo ser esta pessoa, a pulseira já foi retirada.`:'Ainda não entrou.';
-  $('aRow').innerHTML=(g.entrou?'<button class="btn" data-r="undo">Desfazer entrada</button>':'')+'<button class="btn" data-r="del">Remover da lista</button><button class="btn red" data-r="ok">Fechar</button>';
+  $('aRow').innerHTML=(g.entrou?'<button class="btn" data-r="undo">Desfazer entrada</button>':'')+'<button class="btn" data-r="edit">Editar</button><button class="btn" data-r="del">Remover da lista</button><button class="btn red" data-r="ok">Fechar</button>';
   $('aRow').onclick=e=>{
     const r=e.target.dataset.r; if(!r)return;
     if(r==='undo'){close();setEntrada(id,false);toast('Entrada desfeita')}
+    else if(r==='edit'){close();editId=id;$('edNome').value=g.nome;$('edObs').value=g.obs||'';open('shEdit');setTimeout(()=>$('edObs').focus(),50)}
     else if(r==='del'){
       if(e.target.dataset.sure){close();guests=guests.filter(x=>x.id!==id);render();act({t:'del',id});toast(g.nome+' removido')}
       else{e.target.dataset.sure=1;e.target.textContent='Toque de novo para remover';e.target.classList.add('red')}
@@ -371,6 +382,14 @@ $('bWipe').onclick=async e=>{
   const b=e.currentTarget;
   if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Confirmar: apagar '+guests.length+' nomes';b.classList.add('red');return}
   try{await rpc('portaria_apagar_tudo',{p_pin:pin});guests=[];queue=[];save();render();close();toast('Lista apagada')}catch(err){toast('Precisa de internet para apagar a lista.')}
+};
+let editId=null;
+$('bEdSave').onclick=()=>{
+  const g=guests.find(x=>x.id===editId); if(!g){close();return}
+  const nome=$('edNome').value.replace(/\s+/g,' ').trim().slice(0,80), obs=$('edObs').value.trim().slice(0,100);
+  if(nome.length<2){$('edNome').focus();return}
+  g.nome=nome;g.obs=obs;g.k=norm(nome);g.pend=true;close();render();
+  act({t:'edit',id:editId,nome,obs});toast('Salvo: '+nome);
 };
 $('bOut').onclick=()=>{close();logout('')};
 window.addEventListener('online',sync);
