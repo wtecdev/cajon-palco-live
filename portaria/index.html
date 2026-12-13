@@ -64,7 +64,7 @@ textarea{min-height:160px;resize:vertical}
 .chip{display:inline-flex;align-items:center;gap:4px;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px 4px 4px 12px;font-weight:600;font-size:15px}
 .chip.old{opacity:.5;text-decoration:line-through}
 .chip button{border:0;background:none;color:var(--mute);width:32px;height:32px;font-size:18px;cursor:pointer}
-.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.acts .btn{flex:1;border-radius:12px}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.acts .btn{flex:1;border-radius:12px;white-space:normal;line-height:1.15;padding:6px 10px}
 .toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#f1ece2;color:#141212;padding:10px 10px 10px 16px;border-radius:12px;display:none;align-items:center;gap:12px;z-index:30;max-width:92vw;font-weight:600;box-shadow:0 8px 24px rgba(0,0,0,.5)}
 .toast.on{display:flex}.toast button{background:none;border:1px solid #999;color:#141212;border-radius:8px;min-height:40px;padding:0 12px;font:700 14px system-ui,sans-serif;cursor:pointer}
 .note{font-size:13px;color:var(--mute);margin-top:8px}
@@ -138,6 +138,9 @@ textarea{min-height:160px;resize:vertical}
 <div class="sheet" id="shRow"><div class="panel" role="dialog">
   <h2 id="hRow">—</h2>
   <p id="pRow"></p>
+  <input id="rwNome" placeholder="Nome" autocapitalize="words">
+  <input id="rwObs" placeholder="Observação, ex.: Pagou R$ 25" style="margin-top:8px">
+  <div class="acts"><button class="btn red" id="bRwSave">Salvar alteração</button></div>
   <div class="acts" id="aRow"></div>
 </div></div>
 
@@ -297,9 +300,15 @@ function doCheckIn(id){
 }
 function showRow(id){
   const g=guests.find(x=>x.id===id); if(!g)return;
-  $('hRow').textContent=g.nome;
+  $('hRow').textContent=g.nome; $('rwNome').value=g.nome; $('rwObs').value=g.obs||'';
+  $('bRwSave').onclick=()=>{
+    const nome=$('rwNome').value.replace(/\s+/g,' ').trim().slice(0,80), obs=$('rwObs').value.trim().slice(0,100);
+    if(nome.length<2){$('rwNome').focus();return}
+    close(); if(nome===g.nome&&obs===(g.obs||''))return;
+    g.nome=nome;g.obs=obs;g.k=norm(nome);g.pend=true;render();act({t:'edit',id:g.id,nome,obs});toast('Salvo: '+nome);
+  };
   $('pRow').textContent=g.entrou?`Já deu entrada às ${hhmm(g.entrou_em)}. Se alguém chegar dizendo ser esta pessoa, a pulseira já foi retirada.`:'Ainda não entrou.';
-  $('aRow').innerHTML=(g.entrou?'<button class="btn" data-r="undo">Desfazer entrada</button>':'')+'<button class="btn" data-r="edit">Editar</button><button class="btn" data-r="del">Remover da lista</button><button class="btn red" data-r="ok">Fechar</button>';
+  $('aRow').innerHTML=(g.entrou?'<button class="btn" data-r="undo">Desfazer entrada</button>':'')+'<button class="btn" data-r="del">Remover da lista</button><button class="btn" data-r="ok">Fechar</button>';
   $('aRow').onclick=e=>{
     const r=e.target.dataset.r; if(!r)return;
     if(r==='undo'){close();setEntrada(id,false);toast('Entrada desfeita')}
