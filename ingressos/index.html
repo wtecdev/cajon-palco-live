@@ -34,7 +34,9 @@ const IC = {
   lock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10.5" width="16" height="10.5" rx="2.5"/><path d="M8 10.5V7a4 4 0 0 1 8 0v3.5"/></svg>'
 };
 let festas = [], festa = null, qtd = 1, comprando = false;
-const eu = () => LS.get('cliente', null);
+const nomePadrao = (s, fim) => { let v = String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z ]/g, '').replace(/\s+/g, ' '); return fim ? v.trim() : v.replace(/^ /, ''); };
+const eu = () => LS.get('cliente', null) || { nome: '', telefone: '' };
+function guardar(c) { LS.set('cliente', { nome: c.nome, telefone: c.telefone }); }
 
 function banner(f) {
   return f.imagem_url
@@ -97,9 +99,8 @@ function compra(f) {
     ${f.lote.restantes != null && f.lote.restantes <= 15 ? `<p style="margin:-6px 0 14px;color:var(--acc);font-weight:700;font-size:14px">Restam ${f.lote.restantes} ingressos neste lote</p>` : ''}
     <div class="qty"><label>Quantidade</label><div class="step"><button id="qMenos" aria-label="Menos">−</button><output id="qN">${qtd}</output><button id="qMais" aria-label="Mais" ${qtd >= max ? 'disabled' : ''}>+</button></div></div>
     <div class="erro" id="err"></div>
-    ${c ? `<div class="eu"><div><b>${esc(c.nome)}</b><span>${esc(tel.mostra(c.telefone))}</span></div><button class="link" id="naoSou">Não é você?</button></div>`
-        : `<label class="field"><span>Nome completo</span><input id="iNome" autocomplete="name" autocapitalize="words" placeholder="Nome e sobrenome"></label>
-           <label class="field"><span>WhatsApp</span><input id="iTel" type="tel" inputmode="tel" autocomplete="tel-national" placeholder="(67) 99999-9999"></label>`}
+    <label class="field"><span>Nome completo</span><input id="iNome" autocomplete="name" autocapitalize="characters" placeholder="NOME E SOBRENOME" value="${esc(c.nome)}" style="text-transform:uppercase"></label>
+    <label class="field"><span>WhatsApp</span><input id="iTel" type="tel" inputmode="numeric" autocomplete="tel-national" placeholder="(67) 99999-9999" value="${esc(tel.mostra(c.telefone))}"></label>
     ${qtd > 1 ? `<p style="font-size:13px;color:var(--mute);margin:2px 0 0">Você recebe ${qtd} convites, cada um com seu QR Code.</p>` : ''}
     <div class="total"><span>Total</span><b id="tot">${brl(f.lote.preco * qtd)}</b></div>
     <button class="btn" id="go">Comprar</button>
@@ -113,8 +114,10 @@ function ligar() {
   $('#qMenos').disabled = qtd <= 1;
   $('#qMenos').onclick = () => { if (qtd > 1) { qtd--; upd(); } };
   $('#qMais').onclick = () => { if (qtd < max) { qtd++; upd(); } };
-  const t = $('#iTel'); if (t) t.oninput = () => { t.value = tel.mostra(t.value); };
-  const ns = $('#naoSou'); if (ns) ns.onclick = () => { LS.set('cliente', null); upd(); setTimeout(() => $('#iNome').focus(), 50); };
+  const n = $('#iNome'), t = $('#iTel');
+  n.oninput = () => { const pos = n.selectionStart, antes = n.value.length; n.value = nomePadrao(n.value); const d = n.value.length - antes; try { n.setSelectionRange(pos + d, pos + d); } catch (e) {} guardar({ nome: nomePadrao(n.value, true), telefone: tel.limpa(t.value) }); };
+  n.onblur = () => { n.value = nomePadrao(n.value, true); };
+  t.oninput = () => { t.value = tel.mostra(t.value); guardar({ nome: nomePadrao(n.value, true), telefone: tel.limpa(t.value) }); };
   $('#go').onclick = comprar;
   const mg = $('#mGo'); if (mg) mg.onclick = () => { $('#buy').scrollIntoView({ behavior: 'smooth', block: 'start' }); setTimeout(() => { const n = $('#iNome'); if (n && !n.value) n.focus(); }, 400); };
 }
@@ -123,19 +126,16 @@ function erro(m) { const e = $('#err'); e.textContent = m; e.style.display = m ?
 
 async function comprar() {
   if (comprando) return;
-  let c = eu();
-  if (!c) {
-    const nome = $('#iNome').value.replace(/\s+/g, ' ').trim();
-    const t = tel.limpa($('#iTel').value);
-    if (nome.split(' ').length < 2) { erro('Coloque nome e sobrenome.'); $('#iNome').focus(); return; }
-    if (t.length < 10) { erro('Coloque o WhatsApp com DDD.'); $('#iTel').focus(); return; }
-    c = { nome, telefone: t };
-  }
+  const nome = nomePadrao($('#iNome').value, true);
+  const t = tel.limpa($('#iTel').value);
+  if (nome.split(' ').length < 2) { erro('Coloque nome e sobrenome.'); $('#iNome').focus(); return; }
+  if (t.length < 10) { erro('Coloque o WhatsApp com DDD.'); $('#iTel').focus(); return; }
+  const c = { nome, telefone: t };
+  guardar(c);
   erro(''); comprando = true;
   const b = $('#go'); b.disabled = true; b.textContent = 'Abrindo o pagamento…';
   try {
     const r = await fnc('criar-pagamento', { festa_id: festa.id, nome: c.nome, telefone: c.telefone, quantidade: qtd });
-    LS.set('cliente', c);
     lembrarPedido(r.pedido_id, festa.nome);
     location.href = r.url;
   } catch (e) {
