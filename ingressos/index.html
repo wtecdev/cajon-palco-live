@@ -3,16 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Ingressos</title>
+<title>WTEC Ingressos</title>
 <meta name="description" content="Compre seu ingresso por Pix ou cartão e receba o convite com QR Code na hora.">
-<meta property="og:title" content="Ingressos">
+<meta property="og:title" content="WTEC Ingressos">
 <meta property="og:description" content="Compre seu ingresso por Pix ou cartão e receba o convite com QR Code na hora.">
 <meta name="theme-color" content="#ffffff">
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
 <header class="top"><div class="wrap">
-  <a class="brand" href="./"><i>🎟</i>Ingressos</a>
+  <a class="brand" href="./"><i>W</i><span>WTEC <em>Ingressos</em></span></a>
   <button class="pill" id="bMeus" hidden>Meus ingressos</button>
 </div></header>
 
@@ -24,7 +24,7 @@
   <button class="btn ghost" style="margin-top:16px" data-fecha>Fechar</button>
 </div></div>
 
-<footer><div class="wrap">Pagamento processado pelo Mercado Pago. Seus dados são usados só para emitir o ingresso.</div></footer>
+<footer><div class="wrap"><b>WTEC Ingressos</b> · Tecnologia WTEC<br>Pagamento processado pelo Mercado Pago. Seus dados são usados só para emitir o ingresso.</div></footer>
 
 <script src="app.js"></script>
 <script>
@@ -57,7 +57,7 @@ function render() {
     $('#app').innerHTML = `<div class="load"><b style="font-size:20px;color:var(--ink)">Nenhuma festa à venda agora</b><p>Volte em breve.</p></div>`;
     return;
   }
-  document.title = f.nome + ' · Ingressos';
+  document.title = f.nome + ' · WTEC Ingressos';
   const mapa = f.endereco || f.local ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent([f.local, f.endereco].filter(Boolean).join(', ')) : '';
   const outras = festas.filter(x => x.id !== f.id);
   $('#app').innerHTML = `

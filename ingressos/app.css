@@ -125,3 +125,6 @@ footer{border-top:1px solid var(--line);padding:24px 0 40px;color:var(--mute);fo
 .spin{width:36px;height:36px;border:3px solid var(--line);border-top-color:var(--ink);border-radius:50%;animation:g .8s linear infinite;margin:0 auto 14px}
 @keyframes g{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.spin{animation-duration:2s}.ev,.btn{transition:none}}
+.brand i{font-weight:900;font-size:16px;letter-spacing:-.5px}
+.brand em{font-style:normal;font-weight:600;color:var(--mute)}
+footer b{color:var(--ink)}
