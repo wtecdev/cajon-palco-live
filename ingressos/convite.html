@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Seu convite</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#ffffff">
+<link rel="stylesheet" href="app.css">
+<style>
+.cv{max-width:460px;margin:0 auto;padding:22px 20px 60px}
+.status{text-align:center;padding:40px 10px}
+.status .big{width:64px;height:64px;border-radius:50%;display:grid;place-items:center;margin:0 auto 16px;font-size:30px}
+.status h1{font-size:26px}
+.status p{color:var(--mute);margin:8px 0 0}
+.ok .big{background:var(--ok-soft);color:var(--ok)}
+.bad .big{background:var(--acc-soft);color:var(--acc)}
+.tk{background:#fff;border:1px solid var(--line);border-radius:22px;box-shadow:var(--sh);overflow:hidden;margin-bottom:18px;break-inside:avoid}
+.tk .banner{border-radius:0;box-shadow:none;aspect-ratio:2.4/1}
+.tk .banner.vazio{font-size:28px}
+.tk .hd{padding:18px 20px 6px}
+.tk .hd b{display:block;font-size:20px;letter-spacing:-.3px}
+.tk .hd span{color:var(--mute);font-size:14px}
+.tk .cut{position:relative;border-top:2px dashed var(--line);margin:14px 0}
+.tk .cut:before,.tk .cut:after{content:"";position:absolute;top:-12px;width:22px;height:22px;border-radius:50%;background:var(--bg)}
+.tk .cut:before{left:-12px}.tk .cut:after{right:-12px}
+.tk .qr{display:grid;place-items:center;padding:4px 20px 6px}
+.tk .qr svg{width:220px;height:220px}
+.tk .cod{text-align:center;font:700 18px/1 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:3px;padding:6px 0 4px}
+.tk .who{text-align:center;padding:4px 20px 20px}
+.tk .who small{display:block;color:var(--mute);font-size:12px;text-transform:uppercase;letter-spacing:.5px;font-weight:700}
+.tk .who b{font-size:18px}
+.dica{font-size:14px;color:var(--mute);text-align:center;margin:0 0 16px}
+.acts{display:grid;gap:10px;margin-top:6px}
+@media print{.top,.acts,.dica,footer{display:none!important}body{background:#fff}.tk{box-shadow:none}.cv{padding:0}}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a class="brand" href="./"><i>🎟</i>Ingressos</a>
+</div></header>
+<div class="cv" id="app"><div class="load"><div class="spin"></div>Carregando seu pedido…</div></div>
+
+<script src="vendor/qrcode.js"></script>
+<script src="app.js"></script>
+<script>
+const id = new URLSearchParams(location.search).get('p') || '';
+let tentativas = 0, ultimoVerif = 0;
+
+function qrSvg(txt) {
+  const q = qrcode(0, 'M'); q.addData(txt); q.make();
+  return q.createSvgTag({ cellSize: 6, margin: 2, scalable: true });
+}
+function banner(f) {
+  return f.imagem_url ? `<div class="banner"><img src="${esc(f.imagem_url)}" alt=""></div>` : `<div class="banner vazio">${esc(f.nome)}</div>`;
+}
+
+function mostra(p) {
+  const f = p.festa;
+  if (p.status === 'pago' && p.ingressos.length) {
+    document.title = 'Convite · ' + f.nome;
+    lembrarPedido(p.id, f.nome);
+    $('#app').innerHTML = `
+      <div class="status ok" style="padding:16px 10px 22px"><div class="big">✓</div><h1>Pagamento aprovado</h1><p>${p.ingressos.length > 1 ? 'Seus ' + p.ingressos.length + ' convites estão aqui.' : 'Seu convite está aqui.'}</p></div>
+      <p class="dica">Mostre o QR Code na portaria, pela tela ou impresso. Guarde este link.</p>
+      ${p.ingressos.map(i => `
+      <div class="tk">
+        ${banner(f)}
+        <div class="hd"><b>${esc(f.nome)}</b><span>${f.inicio ? esc(fmt.dia(f.inicio)) + ' · ' + esc(fmt.hora(f.inicio)) : ''}${f.local ? ' · ' + esc(f.local) : ''}</span></div>
+        <div class="cut"></div>
+        <div class="qr">${qrSvg(i.codigo)}</div>
+        <div class="cod">${esc(i.codigo)}</div>
+        <div class="who"><small>${esc(p.lote)}</small><b>${esc(i.nome)}</b></div>
+      </div>`).join('')}
+      <div class="acts">
+        <button class="btn dark" id="bPrint">Imprimir ou salvar em PDF</button>
+        <button class="btn ghost" id="bCopy">Copiar link do convite</button>
+      </div>`;
+    $('#bPrint').onclick = () => window.print();
+    $('#bCopy').onclick = async () => { try { await navigator.clipboard.writeText(location.href); $('#bCopy').textContent = 'Link copiado'; } catch (e) { prompt('Copie o link:', location.href); } };
+    return true;
+  }
+  if (p.status === 'recusado' || p.status === 'cancelado') {
+    $('#app').innerHTML = `<div class="status bad"><div class="big">!</div><h1>Pagamento não aprovado</h1><p>Nenhum valor foi cobrado por este pedido.</p></div>
+      <a class="btn" href="./?f=${encodeURIComponent(f.slug)}">Tentar de novo</a>`;
+    return true;
+  }
+  $('#app').innerHTML = `<div class="status"><div class="spin"></div><h1>Confirmando o pagamento</h1>
+    <p>Se você pagou por Pix, a confirmação leva alguns segundos. Pode deixar esta página aberta.</p></div>
+    <p class="dica" style="margin-top:10px">${esc(f.nome)} · ${p.quantidade} ${p.quantidade > 1 ? 'ingressos' : 'ingresso'} · ${brl(p.valor_total)}</p>`;
+  return false;
+}
+
+async function ciclo() {
+  try {
+    if (Date.now() - ultimoVerif > 9000) { ultimoVerif = Date.now(); fnc('mp-webhook', { verificar: id }).catch(() => {}); }
+    const p = await rpc('loja_pedido', { p_id: id });
+    if (!p) { $('#app').innerHTML = '<div class="status bad"><div class="big">?</div><h1>Pedido não encontrado</h1><p>Confira o link que você recebeu.</p></div>'; return; }
+    if (mostra(p)) return;
+  } catch (e) {}
+  if (++tentativas < 200) setTimeout(ciclo, 3500);
+}
+if (!/^[0-9a-f-]{36}$/i.test(id)) $('#app').innerHTML = '<div class="status bad"><div class="big">?</div><h1>Link inválido</h1></div>';
+else ciclo();
+</script>
+</body>
+</html>

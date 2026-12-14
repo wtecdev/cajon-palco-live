@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Painel do organizador</title>
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="app.css">
+<style>
+.adm{max-width:900px;margin:0 auto;padding:22px 20px 80px}
+.tabs{display:flex;gap:6px;overflow-x:auto;margin-bottom:18px}
+.tabs button{height:40px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:#fff;font-weight:700;white-space:nowrap}
+.tabs button[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:20px;margin-bottom:16px}
+.card h2{margin:0 0 14px;font-size:19px}
+.row{display:flex;gap:12px;flex-wrap:wrap}.row>*{flex:1 1 200px}
+.fl{display:flex;align-items:center;gap:14px;padding:14px;border:1px solid var(--line);border-radius:14px;margin-bottom:10px;background:#fff;cursor:pointer}
+.fl:hover{border-color:#cfcfd8}
+.fl .th{width:72px;height:44px;border-radius:9px;background:linear-gradient(135deg,#1c1c24,#e3242b);flex:none;overflow:hidden}
+.fl .th img{width:100%;height:100%;object-fit:cover}
+.fl div.t{flex:1}
+.fl b{display:block}
+.fl span{color:var(--mute);font-size:14px}
+.st{font-size:12px;font-weight:800;padding:4px 10px;border-radius:999px;background:#ececf1;color:var(--mute);white-space:nowrap}
+.st.a_venda{background:var(--ok-soft);color:var(--ok)}.st.em_breve{background:var(--warn-soft);color:var(--warn)}
+.lrow{display:grid;grid-template-columns:1.4fr .9fr .9fr auto;gap:8px;align-items:end;padding:10px 0;border-bottom:1px solid var(--line)}
+.lrow .field{margin:0}
+.lrow .tools{display:flex;gap:4px;align-items:center;padding-bottom:4px}
+.lrow .tools button{width:36px;height:36px;border-radius:10px;border:1px solid var(--line);background:#fff}
+.lrow .meta{grid-column:1/-1;font-size:13px;color:var(--mute);display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.lrow .meta label{display:flex;align-items:center;gap:6px;font-weight:600;color:var(--ink)}
+@media(max-width:560px){.lrow{grid-template-columns:1fr 1fr}.lrow .tools{grid-column:1/-1}}
+.img{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.img .prev{width:200px;aspect-ratio:16/9;border-radius:12px;background:var(--bg) center/cover no-repeat;border:1px solid var(--line)}
+.btn.sm{height:44px;font-size:15px;width:auto;padding:0 18px}
+.bar{display:flex;gap:10px;flex-wrap:wrap;position:sticky;bottom:0;background:var(--bg);padding:12px 0 calc(12px + env(safe-area-inset-bottom))}
+.bar .btn{flex:1}
+.kpi{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px}
+.kpi div{background:var(--bg);border-radius:14px;padding:14px}
+.kpi b{display:block;font-size:22px;font-variant-numeric:tabular-nums}
+.kpi span{font-size:13px;color:var(--mute)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12px;text-transform:uppercase;letter-spacing:.4px;color:var(--mute)}
+td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tw{overflow-x:auto}
+.ok-msg{background:var(--ok-soft);color:var(--ok);border-radius:12px;padding:10px 14px;font-weight:700;margin-bottom:12px;display:none}
+.hint{font-size:13px;color:var(--mute);margin:6px 0 0}
+#login{max-width:380px;margin:60px auto;padding:0 20px;text-align:center}
+#login h1{font-size:28px;margin-bottom:6px}
+#login p{color:var(--mute);margin:0 0 18px}
+#login input{text-align:center;font-size:24px;letter-spacing:4px}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a class="brand" href="./" target="_blank"><i>🎟</i>Painel</a>
+  <button class="pill" id="bSair" hidden>Sair</button>
+</div></header>
+
+<div id="login">
+  <h1>Painel do organizador</h1>
+  <p>Digite o PIN do organizador.</p>
+  <label class="field"><input id="pin" type="password" inputmode="numeric" autocomplete="current-password" placeholder="••••••"></label>
+  <div class="erro" id="lErr"></div>
+  <button class="btn dark" id="bEntrar">Entrar</button>
+</div>
+
+<div class="adm" id="adm" hidden>
+  <div class="tabs" role="group">
+    <button data-t="festas" aria-pressed="true">Festas</button>
+    <button data-t="vendas" aria-pressed="false">Vendas</button>
+    <button data-t="clientes" aria-pressed="false">Cadastros</button>
+    <button data-t="config" aria-pressed="false">Configurações</button>
+  </div>
+  <div id="view"></div>
+</div>
+
+<script src="app.js"></script>
+<script>
+let PIN = sessionStorage.getItem('ing_pin') || '', dados = [], aba = 'festas', ed = null;
+const STATUS = { rascunho: 'Rascunho, só você vê', a_venda: 'À venda', em_breve: 'Em breve, sem vender', encerrada: 'Encerrada' };
+const slugify = s => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 50);
+
+async function entrar(p) {
+  try {
+    dados = await rpc('admin_dados', { p_pin: p });
+    PIN = p; sessionStorage.setItem('ing_pin', p);
+    $('#login').hidden = true; $('#adm').hidden = false; $('#bSair').hidden = false;
+    show();
+  } catch (e) {
+    $('#lErr').textContent = /PIN/.test(e.message) ? 'PIN errado.' : 'Sem conexão. Tente de novo.'; $('#lErr').style.display = 'block';
+    sessionStorage.removeItem('ing_pin');
+  }
+}
+$('#bEntrar').onclick = () => entrar($('#pin').value.trim());
+$('#pin').onkeydown = e => { if (e.key === 'Enter') $('#bEntrar').click(); };
+$('#bSair').onclick = () => { sessionStorage.removeItem('ing_pin'); location.reload(); };
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { aba = b.dataset.t; ed = null; document.querySelectorAll('.tabs button').forEach(x => x.setAttribute('aria-pressed', x === b)); show(); });
+async function recarregar() { dados = await rpc('admin_dados', { p_pin: PIN }); }
+
+function show() {
+  if (aba === 'festas') return ed ? editor() : listaFestas();
+  if (aba === 'vendas') return vendas();
+  if (aba === 'clientes') return clientes();
+  return config();
+}
+
+/* ---------- festas ---------- */
+function listaFestas() {
+  $('#view').innerHTML = `
+    <button class="btn dark" id="bNova" style="margin-bottom:16px">+ Nova festa</button>
+    ${dados.length ? dados.map((f, i) => `
+      <div class="fl" data-i="${i}">
+        <div class="th">${f.imagem_url ? `<img src="${esc(f.imagem_url)}" alt="">` : ''}</div>
+        <div class="t"><b>${esc(f.nome)}</b><span>${f.inicio ? esc(fmt.dia(f.inicio)) : 'Sem data'} · ${f.vendas.ingressos} vendidos · ${brl(f.vendas.valor)}</span></div>
+        <span class="st ${f.status}">${esc(STATUS[f.status].split(',')[0])}</span>
+      </div>`).join('') : '<p class="vazio-txt">Nenhuma festa ainda. Crie a primeira.</p>'}`;
+  $('#bNova').onclick = () => { ed = { id: '', nome: '', slug: '', subtitulo: '', descricao: '', local: '', endereco: '', inicio: '', fim: '', vendas_ate: '', imagem_url: '', status: 'rascunho', lotes: [{ nome: '1º lote', preco: 20, quantidade: 20, ativo: true }, { nome: '2º lote', preco: 25, quantidade: '', ativo: true }] }; show(); };
+  document.querySelectorAll('.fl').forEach(el => el.onclick = () => { ed = JSON.parse(JSON.stringify(dados[+el.dataset.i])); show(); });
+}
+
+function editor() {
+  const f = ed;
+  $('#view').innerHTML = `
+    <button class="link" id="bVolta" style="margin-bottom:10px">‹ Voltar para as festas</button>
+    <div class="ok-msg" id="okm"></div><div class="erro" id="err"></div>
+    <div class="card"><h2>A festa</h2>
+      <label class="field"><span>Nome da festa</span><input id="fNome" value="${esc(f.nome)}" placeholder="Ex.: Nômade Rock Edição 02"></label>
+      <label class="field"><span>Frase curta, aparece embaixo do nome</span><input id="fSub" value="${esc(f.subtitulo)}" placeholder="Ex.: The House e JJ Up and the Fat Boy"></label>
+      <label class="field"><span>Situação</span><select id="fStatus">${Object.entries(STATUS).map(([k, v]) => `<option value="${k}" ${f.status === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
+      <div class="row">
+        <label class="field"><span>Começa</span><input id="fIni" type="datetime-local" value="${fmt.input(f.inicio)}"></label>
+        <label class="field"><span>Termina</span><input id="fFim" type="datetime-local" value="${fmt.input(f.fim)}"></label>
+      </div>
+      <label class="field"><span>Vendas online encerram em</span><input id="fVen" type="datetime-local" value="${fmt.input(f.vendas_ate)}"></label>
+      <p class="hint" style="margin-top:-4px;margin-bottom:10px">Deixe 2 horas antes da festa, para a portaria baixar a lista fechada.</p>
+      <div class="row">
+        <label class="field"><span>Local</span><input id="fLoc" value="${esc(f.local)}" placeholder="Ex.: Arena 67"></label>
+        <label class="field"><span>Endereço</span><input id="fEnd" value="${esc(f.endereco)}" placeholder="Rua, número, cidade"></label>
+      </div>
+      <label class="field"><span>Detalhes da festa</span><textarea id="fDesc" placeholder="Bandas, horários dos shows, bar, regras...">${esc(f.descricao)}</textarea></label>
+    </div>
+    <div class="card"><h2>Imagem de divulgação</h2>
+      <div class="img"><div class="prev" id="iPrev" style="${f.imagem_url ? `background-image:url('${esc(f.imagem_url)}')` : ''}"></div>
+        <div><input type="file" id="iFile" accept="image/jpeg,image/png,image/webp" hidden>
+          <button class="btn ghost sm" id="bImg">${f.imagem_url ? 'Trocar imagem' : 'Enviar imagem'}</button>
+          <p class="hint">Formato deitado, de preferência 1600 × 900.</p></div></div>
+    </div>
+    <div class="card"><h2>Lotes</h2>
+      <div id="lotes"></div>
+      <button class="btn ghost sm" id="bLote" style="margin-top:12px">+ Adicionar lote</button>
+      <p class="hint">O lote vira sozinho quando esgota. Para subir antes, desligue o lote atual. Quantidade em branco é sem limite.</p>
+    </div>
+    <div class="bar">
+      ${f.id ? `<a class="btn ghost" href="./?f=${encodeURIComponent(f.slug)}" target="_blank">Ver no site</a>` : ''}
+      <button class="btn dark" id="bSalvar">Salvar</button>
+    </div>
+    ${f.id ? `<button class="link" id="bDel" style="color:var(--mute)">Excluir esta festa</button>` : ''}`;
+  lotes();
+  $('#bVolta').onclick = () => { ed = null; show(); };
+  $('#bLote').onclick = () => { ler(); const u = f.lotes[f.lotes.length - 1]; f.lotes.push({ nome: (f.lotes.length + 1) + 'º lote', preco: u ? Number(u.preco) + 5 : 20, quantidade: '', ativo: true }); lotes(); };
+  $('#bImg').onclick = () => $('#iFile').click();
+  $('#iFile').onchange = enviarImg;
+  $('#bSalvar').onclick = salvar;
+  const d = $('#bDel'); if (d) d.onclick = excluir;
+}
+function lotes() {
+  $('#lotes').innerHTML = ed.lotes.map((l, i) => `
+    <div class="lrow" data-i="${i}">
+      <label class="field"><span>Nome</span><input class="lN" value="${esc(l.nome)}"></label>
+      <label class="field"><span>Preço R$</span><input class="lP" type="number" inputmode="decimal" min="0" step="0.01" value="${esc(l.preco)}"></label>
+      <label class="field"><span>Quantidade</span><input class="lQ" type="number" inputmode="numeric" min="0" placeholder="Sem limite" value="${l.quantidade ?? ''}"></label>
+      <div class="tools"><button class="lU" aria-label="Subir">↑</button><button class="lD" aria-label="Descer">↓</button><button class="lX" aria-label="Remover">×</button></div>
+      <div class="meta"><label><input type="checkbox" class="lA" ${l.ativo !== false ? 'checked' : ''}> Ligado</label>${l.vendidos ? `<span>${l.vendidos} vendidos</span>` : ''}</div>
+    </div>`).join('') || '<p class="vazio-txt">Nenhum lote.</p>';
+  document.querySelectorAll('.lrow').forEach(r => {
+    const i = +r.dataset.i;
+    r.querySelector('.lU').onclick = () => { ler(); if (i > 0) { [ed.lotes[i - 1], ed.lotes[i]] = [ed.lotes[i], ed.lotes[i - 1]]; lotes(); } };
+    r.querySelector('.lD').onclick = () => { ler(); if (i < ed.lotes.length - 1) { [ed.lotes[i + 1], ed.lotes[i]] = [ed.lotes[i], ed.lotes[i + 1]]; lotes(); } };
+    r.querySelector('.lX').onclick = () => { ler(); ed.lotes.splice(i, 1); lotes(); };
+  });
+}
+function ler() {
+  const f = ed;
+  f.nome = $('#fNome').value.trim(); f.subtitulo = $('#fSub').value.trim(); f.status = $('#fStatus').value;
+  f.inicio = fmt.iso($('#fIni').value); f.fim = fmt.iso($('#fFim').value); f.vendas_ate = fmt.iso($('#fVen').value);
+  f.local = $('#fLoc').value.trim(); f.endereco = $('#fEnd').value.trim(); f.descricao = $('#fDesc').value.trim();
+  document.querySelectorAll('.lrow').forEach(r => {
+    const l = f.lotes[+r.dataset.i];
+    l.nome = r.querySelector('.lN').value.trim(); l.preco = r.querySelector('.lP').value; l.quantidade = r.querySelector('.lQ').value; l.ativo = r.querySelector('.lA').checked;
+  });
+}
+function msg(ok, t) { const o = $('#okm'), e = $('#err'); o.style.display = ok && t ? 'block' : 'none'; e.style.display = !ok && t ? 'block' : 'none'; (ok ? o : e).textContent = t || ''; if (t) window.scrollTo({ top: 0, behavior: 'smooth' }); }
+async function salvar() {
+  ler(); const f = ed;
+  if (!f.nome) return msg(false, 'Coloque o nome da festa.');
+  if (f.lotes.some(l => !l.nome || l.preco === '' || isNaN(Number(l.preco)))) return msg(false, 'Confira nome e preço de todos os lotes.');
+  if (!f.slug) f.slug = slugify(f.nome) + '-' + Math.random().toString(36).slice(2, 6);
+  const b = $('#bSalvar'); b.disabled = true; b.textContent = 'Salvando…';
+  try {
+    const id = await rpc('admin_salvar_festa', { p_pin: PIN, p_festa: { ...f, lotes: f.lotes.map(l => ({ id: l.id || '', nome: l.nome, preco: Number(l.preco), quantidade: l.quantidade === '' || l.quantidade == null ? '' : parseInt(l.quantidade), ativo: l.ativo !== false })) } });
+    await recarregar();
+    ed = JSON.parse(JSON.stringify(dados.find(x => x.id === id)));
+    show(); msg(true, 'Salvo. ' + (ed.status === 'a_venda' ? 'A festa já está à venda no site.' : 'A festa não aparece para venda enquanto estiver como ' + STATUS[ed.status].split(',')[0].toLowerCase() + '.'));
+  } catch (e) { msg(false, e.message); b.disabled = false; b.textContent = 'Salvar'; }
+}
+async function enviarImg() {
+  const file = $('#iFile').files[0]; if (!file) return;
+  ler(); const b = $('#bImg'); b.disabled = true; b.textContent = 'Enviando…';
+  try {
+    const fd = new FormData(); fd.append('pin', PIN); fd.append('file', file);
+    const r = await fnc('admin-upload', fd, true);
+    ed.imagem_url = r.url; $('#iPrev').style.backgroundImage = `url('${r.url}')`; b.textContent = 'Trocar imagem';
+    msg(true, 'Imagem enviada. Toque em Salvar para gravar.');
+  } catch (e) { msg(false, e.message); b.textContent = 'Enviar imagem'; }
+  b.disabled = false;
+}
+async function excluir() {
+  const b = $('#bDel');
+  if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Toque de novo para confirmar'; b.style.color = 'var(--acc)'; return; }
+  try { const r = await rpc('admin_excluir_festa', { p_pin: PIN, p_id: ed.id }); await recarregar(); ed = null; show(); if (r === 'encerrada') alert('A festa tinha vendas, então foi marcada como encerrada em vez de excluída.'); }
+  catch (e) { msg(false, e.message); }
+}
+
+/* ---------- vendas ---------- */
+async function vendas() {
+  if (!dados.length) { $('#view').innerHTML = '<p class="vazio-txt">Nenhuma festa ainda.</p>'; return; }
+  const sel = sessionStorage.getItem('ing_vf') || dados[0].id;
+  const f = dados.find(x => x.id === sel) || dados[0];
+  $('#view').innerHTML = `<div class="card">
+    <label class="field"><span>Festa</span><select id="vF">${dados.map(x => `<option value="${x.id}" ${x.id === f.id ? 'selected' : ''}>${esc(x.nome)}</option>`).join('')}</select></label>
+    <div class="kpi"><div><b>${f.vendas.ingressos}</b><span>ingressos</span></div><div><b>${brl(f.vendas.valor)}</b><span>vendido online</span></div><div><b>${f.vendas.pedidos}</b><span>pedidos</span></div></div>
+    <div class="tw" id="vT"><div class="load" style="padding:30px"><div class="spin"></div></div></div></div>`;
+  $('#vF').onchange = e => { sessionStorage.setItem('ing_vf', e.target.value); vendas(); };
+  try {
+    const ps = await rpc('admin_pedidos', { p_pin: PIN, p_festa: f.id });
+    $('#vT').innerHTML = ps.length ? `<table><thead><tr><th>Nome</th><th>Lote</th><th>Qtd</th><th>Valor</th><th>Pagamento</th></tr></thead><tbody>${ps.map(p => `
+      <tr><td><b>${esc(p.nome)}</b><br><span style="color:var(--mute)">${esc(tel.mostra(p.telefone))}</span></td><td>${esc(p.lote)}</td><td class="n">${p.quantidade}</td><td class="n">${brl(p.valor)}</td>
+      <td>${p.status === 'pago' ? esc(p.metodo) + '<br><span style="color:var(--mute)">' + esc(fmt.diaHora(p.pago_em)) + '</span>' : `<span class="st">${p.status === 'pendente' ? 'Aguardando' : 'Não pago'}</span>`}</td></tr>`).join('')}</tbody></table>`
+      : '<p class="vazio-txt">Nenhuma venda online ainda.</p>';
+  } catch (e) { $('#vT').innerHTML = '<p class="vazio-txt">Não consegui carregar.</p>'; }
+}
+
+/* ---------- cadastros ---------- */
+async function clientes() {
+  $('#view').innerHTML = `<div class="card"><h2>Cadastros dos compradores</h2><div id="cT"><div class="load" style="padding:30px"><div class="spin"></div></div></div></div>`;
+  try {
+    const cs = await rpc('admin_clientes', { p_pin: PIN });
+    $('#cT').innerHTML = `
+      <div class="kpi" style="grid-template-columns:1fr"><div><b>${cs.length}</b><span>pessoas cadastradas</span></div></div>
+      <div class="row" style="margin-bottom:12px"><button class="btn dark sm" id="bCsv" ${cs.length ? '' : 'disabled'}>Baixar planilha dos cadastros</button><button class="btn ghost sm" id="bApaga" ${cs.length ? '' : 'disabled'}>Apagar todos os cadastros</button></div>
+      <p class="hint">Baixe a planilha antes de apagar. Depois de apagar, cada comprador digita nome e WhatsApp de novo na próxima compra; quem já comprou neste celular continua lembrado.</p>
+      ${cs.length ? `<div class="tw" style="margin-top:12px"><table><thead><tr><th>Nome</th><th>WhatsApp</th><th>Compras</th></tr></thead><tbody>${cs.map(c => `<tr><td>${esc(c.nome)}</td><td>${esc(tel.mostra(c.telefone))}</td><td class="n">${c.compras}</td></tr>`).join('')}</tbody></table></div>` : ''}`;
+    $('#bCsv').onclick = () => {
+      const linhas = [['Nome', 'WhatsApp', 'Compras', 'Cadastrado em']].concat(cs.map(c => [c.nome, tel.mostra(c.telefone), c.compras, fmt.diaHora(c.criado_em)]));
+      const csv = '﻿' + linhas.map(l => l.map(v => '"' + String(v).replace(/"/g, '""') + '"').join(';')).join('\r\n');
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+      a.download = 'cadastros-' + new Date().toISOString().slice(0, 10) + '.csv'; a.click();
+    };
+    $('#bApaga').onclick = async e => {
+      const b = e.currentTarget;
+      if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Confirmar: apagar ' + cs.length + ' cadastros'; b.classList.remove('ghost'); return; }
+      await rpc('admin_apagar_clientes', { p_pin: PIN }); clientes();
+    };
+  } catch (e) { $('#cT').innerHTML = '<p class="vazio-txt">Não consegui carregar.</p>'; }
+}
+
+/* ---------- configurações ---------- */
+function config() {
+  const base = location.href.replace(/admin\.html.*$/, '');
+  $('#view').innerHTML = `
+    <div class="card"><h2>Links</h2>
+      <p style="margin:0 0 6px"><b>Site de venda</b>, para mandar no WhatsApp:</p>
+      <p style="margin:0 0 14px"><a href="${base}" target="_blank">${esc(base)}</a></p>
+      <p style="margin:0 0 6px"><b>App da portaria</b>, com leitor de QR Code:</p>
+      <p style="margin:0"><a href="${base.replace(/ingressos\/$/, 'portaria/')}" target="_blank">${esc(base.replace(/ingressos\/$/, 'portaria/'))}</a></p>
+    </div>
+    <div class="card"><h2>Trocar o PIN do painel</h2>
+      <div class="ok-msg" id="okm"></div><div class="erro" id="err"></div>
+      <label class="field"><span>PIN novo, pelo menos 6 números</span><input id="nPin" type="password" inputmode="numeric" autocomplete="new-password"></label>
+      <button class="btn dark sm" id="bPin">Trocar PIN</button>
+    </div>`;
+  $('#bPin').onclick = async () => {
+    const n = $('#nPin').value.trim();
+    try { await rpc('admin_trocar_pin', { p_pin: PIN, p_novo: n }); PIN = n; sessionStorage.setItem('ing_pin', n); $('#nPin').value = ''; msg(true, 'PIN trocado.'); }
+    catch (e) { msg(false, e.message); }
+  };
+}
+
+if (PIN) entrar(PIN);
+</script>
+</body>
+</html>

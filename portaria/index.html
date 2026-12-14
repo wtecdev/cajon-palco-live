@@ -75,6 +75,20 @@ textarea{min-height:160px;resize:vertical}
 #pinIn{font-size:28px;text-align:center;letter-spacing:6px;margin-bottom:12px}
 #login .btn{width:100%;border-radius:12px;min-height:52px;font-size:17px}
 #loginErr{color:#ff7b7f;min-height:22px;margin-top:10px;font-size:14px}
+
+.scanbtn{width:100%;margin-top:10px;min-height:50px;border-radius:12px;border:2px solid var(--ok);background:var(--okbg);color:var(--ok);font:900 17px Impact,'Arial Narrow',sans-serif;letter-spacing:.5px;cursor:pointer}
+#scIn{width:100%;font:700 22px ui-monospace,Menlo,monospace;letter-spacing:2px;text-transform:uppercase;padding:14px;border:2px solid var(--ink);border-radius:12px;background:var(--card);color:var(--ink);text-align:center}
+#scIn:focus{outline:3px solid var(--ok);outline-offset:1px}
+.cam{position:relative;margin-top:12px;border-radius:14px;overflow:hidden;background:#000;aspect-ratio:1/1;max-height:60vh}
+.cam video{width:100%;height:100%;object-fit:cover;display:block}
+.cam:after{content:"";position:absolute;inset:18%;border:3px solid rgba(255,255,255,.85);border-radius:18px;box-shadow:0 0 0 999px rgba(0,0,0,.35)}
+.res{position:fixed;inset:0;z-index:60;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:30px;color:#fff}
+.res.on{display:flex}
+.res.ok{background:#0f8a46}.res.bad{background:#c4161c}.res.warn{background:#b35c00}
+.res .ic{font:900 120px/1 Impact,sans-serif}
+.res h2{font:900 clamp(34px,9vw,64px)/1.05 Impact,'Arial Narrow',sans-serif;margin:10px 0 6px;text-transform:uppercase}
+.res p{font-size:clamp(20px,5vw,30px);font-weight:800;margin:0}
+.res small{display:block;margin-top:10px;font-size:18px;opacity:.9}
 </style>
 </head>
 <body>
@@ -104,6 +118,7 @@ textarea{min-height:160px;resize:vertical}
     <button id="mic" aria-label="Falar o nome">🎤</button>
     <button id="clr" aria-label="Limpar busca">×</button>
   </div>
+  <button class="scanbtn" id="bScan">▣ LER CONVITE · QR CODE</button>
   <div class="tabs" role="group" aria-label="Filtro">
     <button data-f="all" aria-pressed="true">Todos</button>
     <button data-f="out" aria-pressed="false">Faltam</button>
@@ -173,6 +188,14 @@ textarea{min-height:160px;resize:vertical}
   <div class="acts"><button class="btn" id="bOut">Sair</button><button class="btn" data-close>Fechar</button></div>
 </div></div>
 
+<div class="sheet" id="shScan"><div class="panel" role="dialog">
+  <h2>Ler convite</h2>
+  <p>Leitor USB: é só bipar, o campo já fica pronto. No celular, use a câmera.</p>
+  <input id="scIn" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Código do convite">
+  <div class="cam" id="cam" hidden><video id="vid" playsinline muted></video></div>
+  <div class="acts"><button class="btn" id="bCam">📷 Usar câmera</button><button class="btn red" data-close>Fechar</button></div>
+</div></div>
+<div class="res" id="res"><div class="ic" id="rIc"></div><h2 id="rT"></h2><p id="rN"></p><small id="rS"></small></div>
 <div class="toast" id="toast"><span id="tMsg"></span><button id="tUndo">Desfazer</button></div>
 
 <script>
@@ -426,6 +449,61 @@ $('bEdSave').onclick=()=>{
 $('bOut').onclick=()=>{close();logout('')};
 window.addEventListener('online',sync);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()});
+
+
+/* ---------- leitor de convite: USB, câmera e busca ---------- */
+let actx=null;
+function bip(ok){try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();const o=actx.createOscillator(),g=actx.createGain();o.type=ok?'sine':'square';o.frequency.value=ok?1320:220;g.gain.value=.15;o.connect(g);g.connect(actx.destination);o.start();o.stop(actx.currentTime+(ok?.15:.45))}catch(e){}try{navigator.vibrate&&navigator.vibrate(ok?80:[200,80,200])}catch(e){}}
+let resT=null;
+function resultado(tipo,ic,t,n,s){const r=$('res');r.className='res on '+tipo;$('rIc').textContent=ic;$('rT').textContent=t;$('rN').textContent=n||'';$('rS').textContent=s||'';bip(tipo==='ok');clearTimeout(resT);resT=setTimeout(()=>{r.className='res';const i=$('scIn');if($('shScan').classList.contains('on'))i.focus()},tipo==='ok'?1800:3200)}
+$('res').onclick=()=>{clearTimeout(resT);$('res').className='res';if($('shScan').classList.contains('on'))$('scIn').focus()};
+const normCod=s=>String(s||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+let ultimoCod='',ultimoEm=0;
+function lerCodigo(raw){
+  const c=normCod(raw); if(c.length<6)return false;
+  if(c===ultimoCod&&Date.now()-ultimoEm<4000)return true; ultimoCod=c;ultimoEm=Date.now();
+  const g=guests.find(x=>normCod(x.codigo)===c);
+  if(!g){resultado('bad','✕','Convite não encontrado',c,'Confira se é desta festa. A lista deste aparelho foi atualizada '+(online?'agora':'antes de cair a internet')+'.');return true}
+  if(g.entrou){resultado('warn','!','Já entrou',g.nome,'Entrada às '+hhmm(g.entrou_em)+(g.pend?' neste aparelho':''));return true}
+  setEntrada(g.id,true);resultado('ok','✓','Entrada liberada',g.nome,g.obs||'');return true;
+}
+$('scIn').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();const v=$('scIn').value;$('scIn').value='';if(v.trim()&&!lerCodigo(v))resultado('bad','✕','Código inválido',v.trim(),'')}});
+$('q').addEventListener('keydown',e=>{if(e.key==='Enter'){const v=$('q').value;if(guests.some(x=>x.codigo&&normCod(x.codigo)===normCod(v))){e.preventDefault();$('q').value='';render();lerCodigo(v)}}});
+// leitor USB com nenhum campo selecionado: junta as teclas rápidas e lê no Enter
+let kbuf='',klast=0;
+document.addEventListener('keydown',e=>{
+  const t=e.target; if(t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA'||t.tagName==='SELECT'))return;
+  if(e.key==='Enter'){if(kbuf.length>=6){e.preventDefault();lerCodigo(kbuf)}kbuf='';return}
+  if(e.key.length===1){const now=Date.now();if(now-klast>80)kbuf='';kbuf+=e.key;klast=now}
+});
+let stream=null,camOn=false,det=null,cv=null;
+function pararCam(){camOn=false;if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}$('cam').hidden=true;$('bCam').textContent='📷 Usar câmera'}
+function carregaJsQR(){return window.jsQR?Promise.resolve():new Promise((ok,no)=>{const s=document.createElement('script');s.src='vendor/jsQR.min.js';s.onload=ok;s.onerror=no;document.head.appendChild(s)})}
+async function ligarCam(){
+  if(camOn){pararCam();return}
+  try{
+    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1280},height:{ideal:720}},audio:false});
+    const v=$('vid');v.srcObject=stream;await v.play();$('cam').hidden=false;camOn=true;$('bCam').textContent='Desligar câmera';
+    if('BarcodeDetector' in window){try{const f=await BarcodeDetector.getSupportedFormats();if(f.includes('qr_code'))det=new BarcodeDetector({formats:['qr_code']})}catch(e){}}
+    if(!det)await carregaJsQR();
+    cv=cv||document.createElement('canvas');const ctx=cv.getContext('2d',{willReadFrequently:true});
+    const loop=async()=>{
+      if(!camOn)return;
+      if(v.readyState>=2&&!$('res').classList.contains('on')){
+        try{
+          let txt=null;
+          if(det){const r=await det.detect(v);if(r.length)txt=r[0].rawValue}
+          else{const w=Math.min(640,v.videoWidth),hh=Math.round(v.videoHeight*w/v.videoWidth);cv.width=w;cv.height=hh;ctx.drawImage(v,0,0,w,hh);const d=ctx.getImageData(0,0,w,hh);const q=jsQR(d.data,w,hh,{inversionAttempts:'dontInvert'});if(q)txt=q.data}
+          if(txt)lerCodigo(txt);
+        }catch(e){}
+      }
+      setTimeout(()=>requestAnimationFrame(loop),120);
+    };loop();
+  }catch(e){pararCam();toast('Não consegui abrir a câmera. Confira a permissão do navegador.')}
+}
+$('bCam').onclick=ligarCam;
+$('bScan').onclick=()=>{open('shScan');setTimeout(()=>$('scIn').focus(),60)};
+document.getElementById('shScan').addEventListener('click',e=>{if(e.target.id==='shScan'||e.target.hasAttribute('data-close'))pararCam()});
 
 /* ---------- início ---------- */
 decorate(); applyCfg(); render(); setNet(navigator.onLine);

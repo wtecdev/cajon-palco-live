@@ -1,7 +1,7 @@
 // Portaria - guarda o app no celular para abrir mesmo sem internet.
 // A lista de nomes fica no próprio app (localStorage); aqui só o arquivo do app.
-const CACHE = 'portaria-v4';
-const SHELL = ['./', './index.html', './manifest.json', '../apple-touch-icon.png', '../icon-192.png', '../icon-512.png'];
+const CACHE = 'portaria-v5';
+const SHELL = ['./', './index.html', './manifest.json', '../apple-touch-icon.png', '../icon-192.png', '../icon-512.png', './vendor/jsQR.min.js'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)));

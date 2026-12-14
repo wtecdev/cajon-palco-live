@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ingressos</title>
+<meta name="description" content="Compre seu ingresso por Pix ou cartão e receba o convite com QR Code na hora.">
+<meta property="og:title" content="Ingressos">
+<meta property="og:description" content="Compre seu ingresso por Pix ou cartão e receba o convite com QR Code na hora.">
+<meta name="theme-color" content="#ffffff">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a class="brand" href="./"><i>🎟</i>Ingressos</a>
+  <button class="pill" id="bMeus" hidden>Meus ingressos</button>
+</div></header>
+
+<div id="app"><div class="load"><div class="spin"></div>Carregando…</div></div>
+
+<div class="modal" id="mMeus"><div class="box">
+  <h3>Meus ingressos</h3>
+  <div class="lista" id="lMeus"></div>
+  <button class="btn ghost" style="margin-top:16px" data-fecha>Fechar</button>
+</div></div>
+
+<footer><div class="wrap">Pagamento processado pelo Mercado Pago. Seus dados são usados só para emitir o ingresso.</div></footer>
+
+<script src="app.js"></script>
+<script>
+const IC = {
+  cal: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="16.5" rx="3"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/></svg>',
+  pin: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12z"/><circle cx="12" cy="9" r="2.5"/></svg>',
+  lock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10.5" width="16" height="10.5" rx="2.5"/><path d="M8 10.5V7a4 4 0 0 1 8 0v3.5"/></svg>'
+};
+let festas = [], festa = null, qtd = 1, comprando = false;
+const eu = () => LS.get('cliente', null);
+
+function banner(f) {
+  return f.imagem_url
+    ? `<div class="banner"><img src="${esc(f.imagem_url)}" alt="${esc(f.nome)}"></div>`
+    : `<div class="banner vazio">${esc(f.nome)}</div>`;
+}
+function horario(f) {
+  if (!f.inicio) return 'Data a confirmar';
+  return 'Começa às ' + fmt.hora(f.inicio) + (f.fim ? ' · termina às ' + fmt.hora(f.fim) : '');
+}
+function chip(f) {
+  if (f.status === 'em_breve') return '<span class="chip soon">Em breve</span>';
+  if (f.vendas_abertas) return '<span class="chip">● Vendas abertas</span>';
+  return '<span class="chip off">Vendas online encerradas</span>';
+}
+
+function render() {
+  const f = festa;
+  if (!f) {
+    $('#app').innerHTML = `<div class="load"><b style="font-size:20px;color:var(--ink)">Nenhuma festa à venda agora</b><p>Volte em breve.</p></div>`;
+    return;
+  }
+  document.title = f.nome + ' · Ingressos';
+  const mapa = f.endereco || f.local ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent([f.local, f.endereco].filter(Boolean).join(', ')) : '';
+  const outras = festas.filter(x => x.id !== f.id);
+  $('#app').innerHTML = `
+  <main class="wrap page">
+    <section>
+      ${banner(f)}
+      <div class="chips">${chip(f)}</div>
+      <h1>${esc(f.nome)}</h1>
+      ${f.subtitulo ? `<p class="sub">${esc(f.subtitulo)}</p>` : ''}
+      <ul class="info">
+        <li><div class="ic">${IC.cal}</div><div><b>${f.inicio ? esc(fmt.dia(f.inicio)) : 'Data a confirmar'}</b><span>${esc(horario(f))}</span></div></li>
+        ${f.local || f.endereco ? `<li><div class="ic">${IC.pin}</div><div><b>${esc(f.local || f.endereco)}</b><span>${f.local && f.endereco ? esc(f.endereco) + ' · ' : ''}<a href="${mapa}" target="_blank" rel="noopener">Ver no mapa</a></span></div></li>` : ''}
+      </ul>
+      ${f.descricao ? `<div class="sobre"><h2>Sobre a festa</h2><div>${esc(f.descricao)}</div></div>` : ''}
+    </section>
+    <aside class="buy" id="buy">${compra(f)}</aside>
+  </main>
+  ${outras.length ? `<section class="wrap prox"><h2>Próximas festas</h2><div class="cards">${outras.map(o => `
+    <a class="ev" href="?f=${encodeURIComponent(o.slug)}">${banner(o)}<div class="t"><b>${esc(o.nome)}</b><span>${o.inicio ? esc(fmt.dia(o.inicio)) : 'Data a confirmar'}${o.status === 'em_breve' ? ' · Em breve' : ''}</span></div></a>`).join('')}</div></section>` : ''}
+  ${f.vendas_abertas ? `<div class="mbar"><div><small>${esc(f.lote.nome)}</small><b id="mTot">${brl(f.lote.preco * qtd)}</b></div><button class="btn" id="mGo">Comprar</button></div>` : ''}`;
+  ligar();
+}
+
+function compra(f) {
+  const lotes = f.lotes.length ? `<div class="lotes">${f.lotes.map(l => `
+    <div class="lote ${l.situacao}"><div><small>${{ atual: 'Lote atual', esgotado: 'Esgotado', encerrado: 'Encerrado', em_breve: 'Próximo lote' }[l.situacao]}</small><b>${esc(l.nome)}</b></div><span class="pr">${brl(l.preco)}</span></div>`).join('')}</div>` : '';
+  if (!f.vendas_abertas) {
+    const msg = f.status === 'em_breve' ? ['Vendas em breve', 'Os ingressos ainda não foram liberados.']
+      : !f.lote ? ['Ingressos esgotados', 'Os ingressos online acabaram.']
+      : ['Vendas online encerradas', 'Procure a portaria no dia da festa.'];
+    return `<h3>Ingressos</h3>${lotes}<div class="fechado"><b>${msg[0]}</b><p>${msg[1]}</p></div>`;
+  }
+  const c = eu();
+  const max = Math.min(10, f.lote.restantes ?? 10);
+  if (qtd > max) qtd = max;
+  return `<h3>Ingressos</h3>${lotes}
+    ${f.lote.restantes != null && f.lote.restantes <= 15 ? `<p style="margin:-6px 0 14px;color:var(--acc);font-weight:700;font-size:14px">Restam ${f.lote.restantes} ingressos neste lote</p>` : ''}
+    <div class="qty"><label>Quantidade</label><div class="step"><button id="qMenos" aria-label="Menos">−</button><output id="qN">${qtd}</output><button id="qMais" aria-label="Mais" ${qtd >= max ? 'disabled' : ''}>+</button></div></div>
+    <div class="erro" id="err"></div>
+    ${c ? `<div class="eu"><div><b>${esc(c.nome)}</b><span>${esc(tel.mostra(c.telefone))}</span></div><button class="link" id="naoSou">Não é você?</button></div>`
+        : `<label class="field"><span>Nome completo</span><input id="iNome" autocomplete="name" autocapitalize="words" placeholder="Nome e sobrenome"></label>
+           <label class="field"><span>WhatsApp</span><input id="iTel" type="tel" inputmode="tel" autocomplete="tel-national" placeholder="(67) 99999-9999"></label>`}
+    ${qtd > 1 ? `<p style="font-size:13px;color:var(--mute);margin:2px 0 0">Você recebe ${qtd} convites, cada um com seu QR Code.</p>` : ''}
+    <div class="total"><span>Total</span><b id="tot">${brl(f.lote.preco * qtd)}</b></div>
+    <button class="btn" id="go">Comprar</button>
+    <div class="nota">${IC.lock}<span>Pague com Pix ou cartão no ambiente seguro do Mercado Pago. O convite com QR Code chega na hora.${f.vendas_ate ? ' Vendas online até ' + esc(fmt.diaHora(f.vendas_ate)) + '.' : ''}</span></div>`;
+}
+
+function ligar() {
+  const f = festa; if (!f.vendas_abertas) return;
+  const max = Math.min(10, f.lote.restantes ?? 10);
+  const upd = () => { $('#buy').innerHTML = compra(f); ligar(); const m = $('#mTot'); if (m) m.textContent = brl(f.lote.preco * qtd); };
+  $('#qMenos').disabled = qtd <= 1;
+  $('#qMenos').onclick = () => { if (qtd > 1) { qtd--; upd(); } };
+  $('#qMais').onclick = () => { if (qtd < max) { qtd++; upd(); } };
+  const t = $('#iTel'); if (t) t.oninput = () => { t.value = tel.mostra(t.value); };
+  const ns = $('#naoSou'); if (ns) ns.onclick = () => { LS.set('cliente', null); upd(); setTimeout(() => $('#iNome').focus(), 50); };
+  $('#go').onclick = comprar;
+  const mg = $('#mGo'); if (mg) mg.onclick = () => { $('#buy').scrollIntoView({ behavior: 'smooth', block: 'start' }); setTimeout(() => { const n = $('#iNome'); if (n && !n.value) n.focus(); }, 400); };
+}
+
+function erro(m) { const e = $('#err'); e.textContent = m; e.style.display = m ? 'block' : 'none'; }
+
+async function comprar() {
+  if (comprando) return;
+  let c = eu();
+  if (!c) {
+    const nome = $('#iNome').value.replace(/\s+/g, ' ').trim();
+    const t = tel.limpa($('#iTel').value);
+    if (nome.split(' ').length < 2) { erro('Coloque nome e sobrenome.'); $('#iNome').focus(); return; }
+    if (t.length < 10) { erro('Coloque o WhatsApp com DDD.'); $('#iTel').focus(); return; }
+    c = { nome, telefone: t };
+  }
+  erro(''); comprando = true;
+  const b = $('#go'); b.disabled = true; b.textContent = 'Abrindo o pagamento…';
+  try {
+    const r = await fnc('criar-pagamento', { festa_id: festa.id, nome: c.nome, telefone: c.telefone, quantidade: qtd });
+    LS.set('cliente', c);
+    lembrarPedido(r.pedido_id, festa.nome);
+    location.href = r.url;
+  } catch (e) {
+    erro(e.message); comprando = false; b.disabled = false; b.textContent = 'Comprar';
+  }
+}
+
+function meus() {
+  const l = LS.get('pedidos', []);
+  $('#bMeus').hidden = !l.length;
+  $('#lMeus').innerHTML = l.length ? l.map(p => `<a href="convite.html?p=${encodeURIComponent(p.id)}">${esc(p.festa)}<span>${new Date(p.em).toLocaleDateString('pt-BR')} ›</span></a>`).join('')
+    : '<p class="vazio-txt">Você ainda não comprou por aqui.</p>';
+}
+$('#bMeus').onclick = () => $('#mMeus').classList.add('on');
+document.querySelectorAll('.modal').forEach(m => m.addEventListener('click', e => { if (e.target === m || e.target.hasAttribute('data-fecha')) m.classList.remove('on'); }));
+
+(async () => {
+  meus();
+  try {
+    festas = await rpc('loja_festas') || [];
+    const slug = new URLSearchParams(location.search).get('f');
+    festa = festas.find(f => f.slug === slug) || festas.find(f => f.status === 'a_venda') || festas[0] || null;
+    render();
+  } catch (e) {
+    $('#app').innerHTML = `<div class="load"><b style="color:var(--ink)">Não consegui carregar.</b><p>Confira sua internet e atualize a página.</p></div>`;
+  }
+})();
+</script>
+</body>
+</html>
